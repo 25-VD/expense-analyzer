@@ -1,0 +1,7 @@
+# build output for the Claude artifact; docs/ is committed because GitHub Pages serves it
+dist/
+node_modules/
+.DS_Store
+# never commit anyone's bank data
+*.csv
+*backup*.json

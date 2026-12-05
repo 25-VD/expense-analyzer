@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Expense Analyzer</title>
+<!--CSS-->
+</head>
+<body>
+<div class="xp">
+  <div class="xp-top">
+    <span class="xp-brand">Expense Analyzer</span>
+    <div class="xp-actions">
+      <button type="button" class="btn btn--primary" data-add-files>Add bank files</button>
+      <button type="button" class="btn" data-save-backup>Save backup</button>
+      <button type="button" class="btn" data-goto="options">Settings</button>
+    </div>
+  </div>
+  <p class="xp-status" data-backup-msg role="status"></p>
+  <input type="file" id="file-input" class="xp-sr" multiple accept=".csv,.txt,.tsv,.json,text/csv,text/plain,application/json" aria-label="Bank files to add" tabindex="-1">
+
+  <p class="xp-notice" id="boot-error" role="alert" hidden></p>
+
+  <div class="xp-banner" id="demo-banner" hidden>
+    <span class="pill pill--warn">Example data</span>
+    <p>These payments are made up, so you can see what the page does. Add the CSV exports from your own bank and cards to replace them.</p>
+    <button type="button" class="btn" data-add-files>Add bank files</button>
+  </div>
+
+  <header class="xp-head" id="overview">
+    <h1 class="xp-title" data-draw="title">Expenses</h1>
+    <p class="xp-lede" data-draw="lede">Reading your data…</p>
+    <p class="xp-sub" data-draw="sub"></p>
+  </header>
+
+  <details class="xp-card xp-fold" id="files">
+    <summary><h2>Your files</h2><span class="xp-fold-sum" data-draw="files-sum"></span></summary>
+    <div class="xp-fold-body">
+      <div class="xp-drop">
+        <p><b>Drop CSV files here, or choose them.</b>Yuh, Revolut and American Express (German export) are recognised as they are. For any other bank you pick the columns once. The files are read in this browser and are not uploaded.</p>
+        <button type="button" class="btn btn--primary" data-add-files>Choose files</button>
+      </div>
+      <ul class="xp-results" id="import-results" aria-live="polite" hidden></ul>
+      <div id="mappings" hidden></div>
+      <div class="xp-map-grid">
+        <label class="xp-field"><span>Your name, as banks write it</span>
+          <input type="text" class="xp-input" id="set-names" autocomplete="off" placeholder="First name Last name">
+          <small>A transfer to or from this name is a move between your own accounts, not spending or income. Separate several names with commas.</small>
+        </label>
+        <label class="xp-field"><span>Your employer</span>
+          <input type="text" class="xp-input" id="set-employers" autocomplete="off" placeholder="Company name">
+          <small>Payments from this name count as salary. Words like Lohn, Gehalt or Salary are recognised without it.</small>
+        </label>
+      </div>
+      <p class="xp-notice" data-draw="names-tip" hidden>Enter your name above, so money you move between your own accounts isn’t counted as spending or as money in.</p>
+      <div class="xp-tablewrap">
+        <table class="xp-table">
+          <thead><tr><th>File</th><th>Read as</th><th>Account</th><th class="num">Rows</th><th>Covers</th><th><span class="xp-sr">Remove</span></th></tr></thead>
+          <tbody data-draw="files-body"></tbody>
+        </table>
+      </div>
+      <p class="xp-store" data-draw="store-note"></p>
+    </div>
+  </details>
+
+  <details class="xp-card xp-fold" id="sort" hidden>
+    <summary><h2>Sort the rest</h2><span class="xp-fold-sum" data-draw="sort-sum"></span></summary>
+    <div class="xp-fold-body xp-sortwrap" data-draw="sort"></div>
+  </details>
+
+  <div class="xp-filters" id="filters" role="group" aria-label="Filters">
+    <label class="xp-filter"><span>Year</span>
+      <select class="xp-select" id="f-year" data-draw="f-year" data-filter="year"><option value="">All years</option></select>
+    </label>
+    <label class="xp-filter"><span>Category</span>
+      <select class="xp-select" id="f-cat" data-draw="f-cat"><option value="">All categories</option></select>
+    </label>
+    <label class="xp-filter"><span>Account</span>
+      <select class="xp-select" id="f-account" data-draw="f-account" data-filter="account"><option value="">All accounts</option></select>
+    </label>
+    <span class="xp-filter" data-merchant-chip hidden><span>Merchant</span>
+      <button type="button" class="xp-chip" data-clear-merchant aria-label="Show all merchants again"><span data-draw="f-merchant">—</span><span aria-hidden="true">✕</span></button>
+    </span>
+    <button type="button" class="xp-reset" data-reset hidden>Clear filters</button>
+    <span class="xp-scope" data-draw="f-scope"></span>
+  </div>
+
+  <section class="xp-tiles" id="kpis" aria-label="Key figures">
+    <div class="xp-tile">
+      <div class="xp-tile-label">Spent</div>
+      <div class="xp-tile-value" data-draw="k-total">—</div>
+      <div class="xp-tile-note"><span data-draw="k-window">—</span>, after money paid back to you</div>
+    </div>
+    <div class="xp-tile">
+      <div class="xp-tile-label">Per month</div>
+      <div class="xp-tile-value" data-draw="k-month">—</div>
+      <div class="xp-tile-note">Monthly average over <span data-draw="k-months">—</span></div>
+    </div>
+    <div class="xp-tile">
+      <div class="xp-tile-label">Fixed costs per month</div>
+      <div class="xp-tile-value" data-draw="k-fixed">—</div>
+      <div class="xp-tile-note"><span data-draw="k-fixedshare">—</span> of spending: rent, electricity, insurance, phone, subscriptions, vehicle tax</div>
+    </div>
+    <div class="xp-tile">
+      <div class="xp-tile-label">Most expensive month</div>
+      <div class="xp-tile-value" data-draw="k-peak">—</div>
+      <div class="xp-tile-note" data-draw="k-peakname">—</div>
+    </div>
+  </section>
+
+  <section class="xp-card" id="years" data-draw="years-wrap" hidden>
+    <div class="xp-card-head">
+      <h2>Year by year</h2>
+      <p class="xp-hint">Average spending per month in each year for the selected category, account and merchant, after money paid back to you, so a part year compares fairly with full years. Select a year to see only that year in the rest of the page.</p>
+    </div>
+    <div class="xp-ytiles" data-draw="ytiles"></div>
+    <div class="xp-card-head">
+      <h3 class="xp-subhead">Per <span data-draw="ysub">category</span>, <span data-draw="cur">CHF</span> a month</h3>
+      <p class="xp-hint" data-yhint="all">Point at a row to compare the years. Select a category to see what it’s made of.</p>
+      <p class="xp-hint" data-yhint="cat" hidden>Point at a row to compare the years. Clear the category filter to see every category again.</p>
+    </div>
+    <div class="xp-ychart" data-draw="ychart"></div>
+  </section>
+
+  <section class="xp-card" id="monthly">
+    <div class="xp-card-head">
+      <h2>Month by month</h2>
+      <p class="xp-hint">Spending per month in <span data-draw="cur">CHF</span>, stacked by category. The dashed line is the monthly average. Point at a month to see its breakdown.</p>
+    </div>
+    <div class="xp-chart" data-draw="monthly"></div>
+    <p class="xp-foot">Rent counts in the month it was paid, so one month can hold two payments and another none. Money paid back to you shows below the zero line, as do months where refunds beat the spending in a category.</p>
+  </section>
+
+  <section class="xp-card" id="money-in">
+    <div class="xp-card-head">
+      <h2>Money in</h2>
+      <p class="xp-hint">Salary, other money in (payments from people and companies, interest), money paid back to you and refunds of purchases, for the selected year and account. Money paid back and refunds are already taken off your spending above.</p>
+    </div>
+    <p class="xp-insum">In total <b class="fig" data-draw="in-total">—</b> came in, about <b class="fig" data-draw="in-month">—</b> a month.</p>
+    <div class="xp-intiles" data-draw="intiles"></div>
+    <div class="xp-chart" data-draw="inchart"></div>
+  </section>
+
+  <div class="xp-grid2">
+    <section class="xp-card" id="categories">
+      <div class="xp-card-head">
+        <h2>Where the money goes</h2>
+        <p class="xp-hint">Total and share per category. Select one to filter the whole page.</p>
+      </div>
+      <div class="xp-bars" data-draw="cats"></div>
+    </section>
+    <section class="xp-card" id="breakdown">
+      <div class="xp-card-head">
+        <h2>What it’s made of</h2>
+        <p class="xp-hint" data-draw="subs-hint">The 12 largest subcategories across all spending.</p>
+      </div>
+      <div class="xp-bars" data-draw="subs"></div>
+    </section>
+  </div>
+
+  <div class="xp-grid2">
+    <section class="xp-card" id="merchants">
+      <div class="xp-card-head">
+        <h2>Top merchants</h2>
+        <p class="xp-hint">The 12 merchants and people with the largest totals in the current filter, with name variants put together, coloured by the category most of the money went to. Select one to see only that merchant on the whole page.</p>
+      </div>
+      <div class="xp-bars" data-draw="merch"></div>
+    </section>
+    <section class="xp-card" id="places">
+      <div class="xp-card-head">
+        <h2>Where you spent it</h2>
+        <p class="xp-hint">Before money paid back. Online shops, bookings and flights count as Online; everything else goes by the currency you paid in, unless a loaded backup names the country.</p>
+      </div>
+      <div class="xp-bars" data-draw="places"></div>
+    </section>
+  </div>
+
+  <section class="xp-card" id="all-merchants">
+    <div class="xp-card-head">
+      <h2>All merchants</h2>
+      <p class="xp-hint">Every merchant and person you paid, per year and in total, for the selected category and account. Variants of one merchant’s name are put together and listed under it. Category is where most of the money went. Select a name to see only that merchant on the whole page.</p>
+      <p class="xp-hint" data-draw="ml-count">—</p>
+    </div>
+    <input type="search" class="xp-search" id="ml-search" placeholder="Search merchants" aria-label="Search merchants">
+    <div class="xp-tablewrap xp-tablewrap--tall">
+      <table class="xp-table" id="ml-table">
+        <thead><tr data-draw="ml-head"><th>Merchant</th><th>Category</th><th class="num">Total</th><th class="num">Payments</th></tr></thead>
+        <tbody data-draw="ml-body"></tbody>
+      </table>
+    </div>
+    <button type="button" class="xp-more" id="ml-more" hidden>Show 50 more</button>
+  </section>
+
+  <section class="xp-card" id="biggest">
+    <div class="xp-card-head">
+      <h2>Biggest single expenses</h2>
+      <p class="xp-hint">The 10 largest amounts in the current filter, by how far they are from zero. Paybacks show here when you select Paid back to you. Select a row’s category to change it.</p>
+    </div>
+    <div class="xp-notice" data-draw="offer" data-for="big-body" role="status" hidden></div>
+    <div class="xp-tablewrap">
+      <table class="xp-table">
+        <thead><tr><th>Date</th><th>Merchant</th><th>Category</th><th>Account</th><th class="num">Amount</th><th>Cur.</th><th class="num"><span data-draw="cur">CHF</span></th></tr></thead>
+        <tbody data-draw="big-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="xp-card" id="transactions">
+    <div class="xp-card-head">
+      <h2>All transactions</h2>
+      <p class="xp-hint" data-draw="tx-count">—</p>
+      <p class="xp-hint">Select a category to change it. The change updates every chart. “Not counted” lists salary, transfers between your accounts, savings and everything else that isn’t spending; move a row from there into a category if it was spending after all.</p>
+    </div>
+    <div class="xp-row">
+      <div class="xp-seg" role="group" aria-label="Which rows to list">
+        <button type="button" data-txview="spend" aria-pressed="true">Spending</button>
+        <button type="button" data-txview="other" aria-pressed="false">Not counted</button>
+      </div>
+      <input type="search" class="xp-search" id="tx-search" placeholder="Search merchant, description or category" aria-label="Search transactions">
+    </div>
+    <div class="xp-notice" data-draw="offer" data-for="tx-body" role="status" hidden></div>
+    <div class="xp-tablewrap xp-tablewrap--tall">
+      <table class="xp-table">
+        <thead><tr>
+          <th aria-sort="descending"><button type="button" class="xp-sort" data-sort="date">Date</button></th>
+          <th><button type="button" class="xp-sort" data-sort="merchant">Merchant</button></th>
+          <th><button type="button" class="xp-sort" data-sort="category">Category</button></th>
+          <th><button type="button" class="xp-sort" data-sort="account">Account</button></th>
+          <th class="num">Amount</th>
+          <th>Cur.</th>
+          <th class="num"><button type="button" class="xp-sort" data-sort="chf"><span data-draw="cur">CHF</span></button></th>
+        </tr></thead>
+        <tbody data-draw="tx-body"></tbody>
+      </table>
+    </div>
+    <button type="button" class="xp-more" id="tx-more" hidden>Show 50 more</button>
+  </section>
+
+  <section class="xp-card" id="changes">
+    <div class="xp-card-head">
+      <h2>Your rules and changes</h2>
+      <p class="xp-hint">A rule gives every payment of one merchant a category, also in files you add later. A change applies to one payment and wins over a rule. Both are part of the backup file.</p>
+    </div>
+    <div class="xp-tablewrap">
+      <table class="xp-table">
+        <thead><tr><th>Rule for</th><th>Category</th><th class="num">Payments</th><th>Made by</th><th><span class="xp-sr">Remove</span></th></tr></thead>
+        <tbody data-draw="rules-body"></tbody>
+      </table>
+    </div>
+    <div class="xp-tablewrap">
+      <table class="xp-table">
+        <thead><tr><th>Date</th><th>Changed payment</th><th>Was</th><th>Now</th><th class="num"><span data-draw="cur">CHF</span></th><th><span class="xp-sr">Undo</span></th></tr></thead>
+        <tbody data-draw="edits-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="xp-card" id="not-counted">
+    <div class="xp-card-head">
+      <h2>Not counted as spending</h2>
+      <p class="xp-hint">Money that moved but wasn’t spent, for the selected year and all accounts.</p>
+    </div>
+    <div class="xp-tablewrap">
+      <table class="xp-table">
+        <thead><tr><th>What</th><th class="num">Money out (<span data-draw="cur">CHF</span>)</th><th class="num">Money in (<span data-draw="cur">CHF</span>)</th><th class="num">Rows</th></tr></thead>
+        <tbody data-draw="nc-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="xp-card" id="left-out" hidden>
+    <div class="xp-card-head">
+      <h2>Left out of the figures</h2>
+      <p class="xp-hint">Rows from your files that no figure counts: declined or reverted payments, rejected orders, bonus points without a money value, and payments in a currency without a rate. Money in is negative.</p>
+    </div>
+    <div class="xp-tablewrap xp-tablewrap--tall">
+      <table class="xp-table">
+        <thead><tr><th>Date</th><th>What</th><th>Account</th><th class="num">Amount</th><th>Cur.</th><th class="num"><span data-draw="cur">CHF</span></th><th>Why</th></tr></thead>
+        <tbody data-draw="lo-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="xp-card" id="options">
+    <div class="xp-card-head">
+      <h2 tabindex="-1">Settings and backup</h2>
+      <p class="xp-hint">Your name and employer are set under “Your files” at the top.</p>
+    </div>
+    <div class="xp-set">
+      <div>
+        <h3>Currency</h3>
+        <label class="xp-field"><span>Show everything in</span>
+          <select class="xp-select" id="set-base"><option value="CHF">CHF, Swiss francs</option><option value="EUR">EUR, euros</option></select>
+          <small>Payments in other currencies are converted. EUR and CHF use a built-in rate per month.</small>
+        </label>
+      </div>
+      <div>
+        <h3>Exchange rates</h3>
+        <div data-draw="rates"></div>
+      </div>
+      <div>
+        <h3>Backup</h3>
+        <p class="xp-hint">One file with your rows, rules, changes and settings. Add it like a bank file to get everything back, here or on another device.</p>
+        <div class="xp-row xp-mt">
+          <button type="button" class="btn" data-save-backup>Save backup</button>
+          <button type="button" class="btn" data-add-files>Load a backup</button>
+        </div>
+        <p class="xp-hint" id="backup-msg" data-backup-msg role="status"></p>
+      </div>
+      <div>
+        <h3>Start again</h3>
+        <p class="xp-hint">Removes your rows, rules, changes and settings from this browser.</p>
+        <div class="xp-row xp-mt"><button type="button" class="btn btn--danger" id="delete-all">Delete everything</button></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="xp-notes" id="notes">
+    <summary>How the numbers are worked out</summary>
+    <ul>
+      <li>All files are put together, and every amount is shown in <span data-draw="cur">CHF</span>. EUR and CHF use the month’s average rate: the ECB reference rate for 2024 and 2025, the mid-market rate for 2026. Months outside that range use the nearest month until you enter your own rate. Other currencies use the CHF value printed on the statement where there is one, then your rate, then a rough value. The table below lists every rate in use.</li>
+      <li>A category comes from, in this order: a change you made on one payment; your rule for the merchant; the categories stored in a loaded backup; the built-in list of merchant names and words such as Apotheke, Restaurant or Tankstelle. Whatever matches nothing waits under “Sort the rest”.</li>
+      <li>Refunds are taken off the category of the purchase.</li>
+      <li>Twint and transfers to other people count as spending. Money they pay you back, payouts and bonuses are taken off spending under “Paid back to you”. Move a payback to the category it belongs to and it reduces that category instead.</li>
+      <li>Not counted as spending: transfers to and from your own name, savings goals and savings accounts, top-ups of wallets such as Revolut or Wise, currency exchanges, pension and investment payments, salary, interest and other larger payments in.</li>
+      <li>A card bill paid from a bank account counts under Other, because the purchases behind it aren’t in the bank’s export. If you also add that card’s own export, change the bill to “A move between your own accounts” so nothing counts twice. American Express bills are recognised when an American Express export is loaded.</li>
+      <li>Adding the same file twice adds nothing. A row that two exports of the same layout share counts once. For Revolut, an account statement and a consolidated statement may overlap; the later one only adds the days the first doesn’t cover.</li>
+      <li>Monthly averages: a first month that starts after the 7th, or a last month that ends before the 25th, counts as part of a month.</li>
+      <li>Merchants: variants of one name are put together, for example a chain’s branches. “All merchants” lists the names under each merchant.</li>
+    </ul>
+    <p class="xp-hint" data-own-notes-head hidden>Notes that came with your data:</p>
+    <ul data-draw="own-notes" hidden></ul>
+    <div class="xp-tablewrap">
+      <table class="xp-table xp-table--compact">
+        <thead><tr><th>Currency</th><th>Period</th><th class="num"><span data-draw="cur">CHF</span> per unit</th><th>Basis</th></tr></thead>
+        <tbody data-draw="fx-body"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <p class="xp-footer">
+    <span data-standalone>Expense Analyzer runs in your browser. Your files are read on this device and are not sent anywhere; the page loads nothing from other servers.</span>
+    <span data-hosted hidden>Expense Analyzer runs in your browser. Your files are read on this device and are not uploaded. The names of merchants and people you paid are sent to Claude only when you press “Suggest categories”.</span>
+    Version 1, December 2026.
+  </p>
+</div>
+
+<dialog class="xp-dialog" id="ask" aria-labelledby="ask-text">
+  <p id="ask-text" data-ask-text></p>
+  <div class="xp-row"><button type="button" class="btn btn--primary" data-ask-ok>OK</button><button type="button" class="btn" data-ask-no>Cancel</button></div>
+</dialog>
+<dialog class="xp-dialog" id="copy" aria-labelledby="copy-text">
+  <p id="copy-text" data-copy-text></p>
+  <textarea readonly aria-label="Backup text"></textarea>
+  <div class="xp-row"><button type="button" class="btn btn--primary" data-copy-go>Copy the text</button><button type="button" class="btn" data-copy-close>Close</button></div>
+</dialog>
+<!--JS-->
+</body>
+</html>
