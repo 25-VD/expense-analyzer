@@ -35,7 +35,9 @@
   FE.decode = (buf) => {
     const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     let text;
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { text = new TextDecoder('windows-1252').decode(bytes); }
+    const b0 = bytes[0], b1 = bytes[1];
+    if ((b0 === 0xff && b1 === 0xfe) || (b0 === 0xfe && b1 === 0xff)) text = new TextDecoder(b0 === 0xff ? 'utf-16le' : 'utf-16be').decode(bytes); // Excel's "Unicode text"
+    else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { text = new TextDecoder('windows-1252').decode(bytes); } }
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   };
   FE.parseCsv = (text, delim) => {
@@ -72,9 +74,12 @@
   };
   const num = (s) => { const v = parseFloat(String(s == null ? '' : s).replace(/[\s']/g, '')); return isFinite(v) ? v : 0; };
   const pad = (v) => String(v).padStart(2, '0');
-  const dmy = (s) => { const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(String(s).trim()); return m ? `${m[3]}-${pad(m[2])}-${pad(m[1])}` : ''; };
+  // a day that exists, as 2026-03-31; '' for the 31st of February and the like
+  FE.realDate = (s) => { const t = /^\d{4}-\d{2}-\d{2}$/.test(s) ? Date.parse(s + 'T00:00:00Z') : NaN; return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s ? s : ''; };
+  const CUR = /^[A-Z]{3}$/; // a currency code
+  const dmy = (s) => { const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(String(s).trim()); return m ? FE.realDate(`${m[3]}-${pad(m[2])}-${pad(m[1])}`) : ''; };
   const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-  const mdyWords = (s) => { const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})$/.exec(String(s).trim()); const mo = m && MONTHS[m[1].toLowerCase()]; return mo ? `${m[3]}-${pad(mo)}-${pad(m[2])}` : ''; };
+  const mdyWords = (s) => { const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})$/.exec(String(s).trim()); const mo = m && MONTHS[m[1].toLowerCase()]; return mo ? FE.realDate(`${m[3]}-${pad(mo)}-${pad(m[2])}`) : ''; };
 
   // ---------- exchange rates to CHF ----------
   // EUR: monthly averages. 2024-2025 ECB reference rates, 2026 mid-market.
@@ -134,13 +139,16 @@
   const GROUPS = R.GROUPS.map(([p, name]) => [new RegExp(p, 'i'), name]);
   const ruleCache = new Map();
   FE.matchRule = (text) => {
-    const u = FE.fold(text);
+    // the German word "über" loses its dots in the rules' text form and would read as the ride service: written out first
+    const u = FE.fold(String(text == null ? '' : text).normalize('NFC').replace(/(^|[^\p{L}])ü(?=ber(?!\p{L}))/giu, '$1ue'));
     if (ruleCache.has(u)) return ruleCache.get(u);
     let hit = null;
     for (const r of compiled) if (r.re.test(u)) { hit = r; break; }
     ruleCache.set(u, hit);
     return hit;
   };
+  // does a text say that money came in (salary, interest)? Used when guessing what a positive amount means in an unknown layout
+  FE.saysMoneyIn = (text) => { const f = FE.fold(text); return W.salary.test(f) || W.interest.test(f); };
   // category|subcategory pairs that are fixed costs by nature (from the rules' flags)
   FE.fixedPairs = new Set(compiled.filter((r) => r.fixed).map((r) => r.c + '|' + r.s));
   FE.taxonomy = () => R.TAXONOMY.map(([c, subs]) => ({ category: c, subs: subs.slice() }));
@@ -158,14 +166,15 @@
       r = r.map(FE.tidy); while (r.length < 16) r.push('');
       const date = dmy(r[0]);
       if (!date) { issues.push('Line ' + (i + 1) + ': the date “' + r[0] + '” wasn’t understood, so the line was skipped.'); continue; }
-      const typ = r[1], name = r[2], debit = num(r[3]), credit = num(r[5]), cur = r[4] || r[6] || 'CHF';
+      const typ = r[1], name = r[2], debit = num(r[3]), credit = num(r[5]), cur = (r[4] || r[6] || 'CHF').toUpperCase();
+      if (!CUR.test(cur)) { issues.push('Line ' + (i + 1) + ': the currency “' + cur + '” wasn’t understood, so the line was skipped.'); continue; }
       const u = name.toUpperCase(), cp = r[9] || r[10];
       const b = { account: 'Yuh', fmt: 'yuh', date, currency: cur, description: name, match: name, name, cp };
       if (typ === 'PAYMENT_ORDER_REJECTED' || typ === 'REWARD_RECEIVED') {
         out.push(row(Object.assign(b, { amount: debit ? -debit : 0, t: 'ignored', note: typ.indexOf('REJECT') >= 0 ? 'Rejected order' : 'Card bonus (Swissqoins)' })));
       } else if (typ === 'GOAL_WITHDRAWAL') out.push(row(Object.assign(b, { amount: debit, t: 'goal', note: 'Savings goal paid out to the main account' })));
       else if (typ === 'GOAL_DEPOSIT') out.push(row(Object.assign(b, { amount: credit, t: 'goal', note: 'Paid into a Yuh savings goal' })));
-      else if (typ === 'CASH_TRANSACTION_OTHER') out.push(row(Object.assign(b, { amount: debit ? debit - credit : -credit, t: 'interest' })));
+      else if (typ === 'CASH_TRANSACTION_OTHER') out.push(row(Object.assign(b, { amount: -debit - credit, t: 'interest' }))); // debits are negative in the export
       else if (typ === 'CARD_TRANSACTION_OUT') out.push(row(Object.assign(b, { description: name + ' (' + r[8] + ')', amount: -debit, t: 'card' })));
       else if (typ === 'PAYMENT_TRANSACTION_OUT') out.push(row(Object.assign(b, { amount: -debit, t: u.indexOf('TWINT TO') === 0 ? 'twint-out' : 'pay-out', match: cp || name, name: cp || name })));
       else if (typ === 'PAYMENT_TRANSACTION_IN') out.push(row(Object.assign(b, { amount: -credit, t: u.indexOf('TWINT') === 0 ? 'twint-in' : 'pay-in', match: cp || name, name: cp || name })));
@@ -187,24 +196,28 @@
     for (let i = 1; i < table.length; i++) {
       const r = table[i];
       if (!r || r.length < 5 || !String(r[iD] || '').trim()) continue;
-      const date = String(r[iD]).slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { issues.push('Line ' + (i + 1) + ': the date “' + r[iD] + '” wasn’t understood, so the line was skipped.'); continue; }
-      const typ = r[iT], desc = r[iDesc], cur = r[iC], state = iS >= 0 ? r[iS] : '', product = iP >= 0 ? r[iP] : '';
+      const date = FE.realDate(String(r[iD]).trim().slice(0, 10));
+      if (!date) { issues.push('Line ' + (i + 1) + ': the date “' + r[iD] + '” wasn’t understood, so the line was skipped.'); continue; }
+      const cell = (j) => (j >= 0 && r[j] != null ? String(r[j]).trim() : '');
+      const typ = cell(iT), desc = cell(iDesc), cur = cell(iC).toUpperCase(), state = cell(iS).toUpperCase(), product = cell(iP);
+      if (!CUR.test(cur)) { issues.push('Line ' + (i + 1) + ': the currency “' + cur + '” wasn’t understood, so the line was skipped.'); continue; }
+      const kind = typ.toUpperCase().replace(/[\s_]+/g, ' '); // Revolut writes 'Card Payment' and 'CARD_CREDIT' in one file
       const amt = num(r[iA]), fee = iF >= 0 ? num(r[iF]) : 0, outflow = -amt;
       const b = { account: 'Revolut', fmt: 'revolut', date, currency: cur, description: desc, match: desc, name: desc, amount: outflow };
       let dead = false;
-      if (product === 'Savings') out.push(row(Object.assign(b, { t: 'savings' })));
+      if (product.toUpperCase() === 'SAVINGS') out.push(row(Object.assign(b, { t: 'savings' })));
       else if (state === 'REVERTED' || state === 'DECLINED' || state === 'FAILED') {
         dead = true;
         out.push(row(Object.assign(b, { t: 'ignored', note: state === 'REVERTED' ? 'Reverted by merchant' : state === 'DECLINED' ? 'Declined' : 'Failed' })));
-      } else if (typ === 'Card Payment' || typ === 'Rev Payment') out.push(row(Object.assign(b, { t: 'card', fee, note: state === 'PENDING' ? 'Pending' : '' })));
-      else if (typ === 'Card Refund' || typ === 'CARD_CREDIT' || typ === 'Refund') out.push(row(Object.assign(b, { t: 'refund' })));
-      else if (typ === 'Exchange') out.push(row(Object.assign(b, { t: 'exchange' })));
-      else if (typ === 'Topup') out.push(row(Object.assign(b, { t: 'topup' })));
-      else if (typ === 'Transfer') out.push(row(Object.assign(b, { t: outflow >= 0 ? 'transfer-out' : 'transfer-in' })));
+      } else if (kind === 'CARD PAYMENT' || kind === 'REV PAYMENT') out.push(row(Object.assign(b, { t: 'card', fee, note: state === 'PENDING' ? 'Pending' : '' })));
+      else if (kind === 'CARD REFUND' || kind === 'CARD CREDIT' || kind === 'REFUND' || /CHARGEBACK/.test(kind)) out.push(row(Object.assign(b, { t: 'refund' })));
+      else if (kind === 'EXCHANGE') out.push(row(Object.assign(b, { t: 'exchange' })));
+      else if (kind === 'TOPUP' || kind === 'TOP UP') out.push(row(Object.assign(b, { t: 'topup' })));
+      else if (kind === 'TRANSFER') out.push(row(Object.assign(b, { t: outflow >= 0 ? 'transfer-out' : 'transfer-in' })));
       else {
-        const t = /ATM|Cash/i.test(typ) ? 'atm' : /Fee|Charge/i.test(typ) ? 'fee' : /Reward|Cashback/i.test(typ) ? 'reward' : /Interest/i.test(typ) ? 'interest'
-          : /Trade|Invest|Stock|Crypto/i.test(typ) ? 'invest' : bySign(outflow);
+        // cashback before cash: a cashback is money back, not a withdrawal
+        const t = /REWARD|CASHBACK/.test(kind) ? 'reward' : /ATM|CASH/.test(kind) ? 'atm' : /FEE|CHARGE/.test(kind) ? 'fee' : /INTEREST/.test(kind) ? 'interest'
+          : /TRADE|INVEST|STOCK|CRYPTO/.test(kind) ? 'invest' : bySign(outflow);
         out.push(row(Object.assign(b, { t, note: 'Revolut type ' + typ })));
       }
       if (fee > 0 && !dead) out.push(row({ account: 'Revolut', fmt: 'revolut', date, currency: cur, description: 'Revolut fee: ' + desc, match: '', name: 'Revolut fees', amount: fee, t: 'fee' }));
@@ -229,10 +242,12 @@
       if (/Summaries$|Statements$/.test(c0)) { block = c0; cur = null; header = null; return; }
       if (block !== 'Current Accounts Transaction Statements') return;
       const m = /^Personal Account \((\w+)\)$/.exec(c0);
-      if (m) { cur = m[1]; header = null; bal = null; return; }
+      if (m) { cur = CUR.test(m[1].toUpperCase()) ? m[1].toUpperCase() : null; header = null; bal = null; return; }
       if (c0 === 'Date' && cur) { header = cells; return; }
+      // another kind of account in this block: its rows are not read under the personal account's currency
+      if (!header && /\([A-Za-z]{3}\)$/.test(c0)) { cur = null; issues.push('The section “' + c0 + '” wasn’t read: only the personal accounts are.'); return; }
       if (!header || !c0) return;
-      if (c0 === 'Total') { header = null; return; }
+      if (c0 === 'Total') { header = null; cur = null; return; }
       const date = mdyWords(c0);
       if (!date) { issues.push('Line ' + (li + 1) + ': the date “' + c0 + '” wasn’t understood, so the line was skipped.'); return; }
       const mi = header.indexOf('Money in/out'), fi = header.indexOf('Fees'), bi = header.lastIndexOf('Balance');
@@ -320,13 +335,17 @@
     const count = new Map();
     const acct = incoming.length ? incoming[0].account : '';
     const fmt = incoming.length ? incoming[0].fmt : '';
-    // the same account from another kind of export: each such file covers the days from its first to its last row
+    // the same account from another kind of export: each such file covers the days from its first to its last row,
+    // for the currencies it holds (an export of one currency account says nothing about the others)
     const other = existing.filter((p) => p.account === acct && p.fmt !== fmt);
     const spans = new Map();
     other.forEach((p) => {
       const k = p.file || '';
-      const sp = spans.get(k);
-      if (!sp) spans.set(k, { lo: p.date, hi: p.date }); else { if (p.date < sp.lo) sp.lo = p.date; if (p.date > sp.hi) sp.hi = p.date; }
+      let sp = spans.get(k);
+      if (!sp) spans.set(k, sp = { lo: p.date, hi: p.date, cur: new Set() });
+      if (p.date < sp.lo) sp.lo = p.date;
+      if (p.date > sp.hi) sp.hi = p.date;
+      sp.cur.add(p.currency);
     });
     const ranges = Array.from(spans.values());
     const used = new Set();
@@ -334,7 +353,7 @@
       const n = (count.get(p.fp) || 0) + 1; count.set(p.fp, n);
       if (n <= (have.get(p.fp) || 0)) { same++; return; }
       if (other.length) {
-        if (ranges.some((sp) => p.date >= sp.lo && p.date <= sp.hi)) { covered++; return; }
+        if (ranges.some((sp) => sp.cur.has(p.currency) && p.date >= sp.lo && p.date <= sp.hi)) { covered++; return; }
         const twin = other.find((o) => !used.has(o.id) && o.currency === p.currency && Math.abs(o.amount - p.amount) < 0.005 && dayDiff(o.date, p.date) <= 3 && FE.plain(o.description) === FE.plain(p.description));
         if (twin) { used.add(twin.id); covered++; return; }
       }
@@ -344,12 +363,16 @@
   };
 
   // ---------- what is each row? ----------
+  // Is one of these names in a text? Every word of the name has to be there as a whole word ("Anna" is not in "Hannah"),
+  // in any order. ä ö ü ß also count written as ae oe ue ss, and the other way round.
   const nameTest = (names) => {
     const sets = (names || []).map((n) => FE.plain(n).split(' ').filter((w) => w.length > 1).map((w) => {
-      const raw = String(n).toLowerCase().split(/\s+/).find((x) => FE.plain(x) === w) || w;
-      return [w, raw.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]/g, '')];
+      const raw = String(n).toLowerCase().split(/[^\p{L}\p{N}]+/u).find((x) => FE.plain(x) === w) || w;
+      const long = raw.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+      const short = w.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+      return Array.from(new Set([w, long, short])).filter(Boolean).map((x) => ' ' + x + ' ');
     })).filter((s) => s.length);
-    return (text) => { const t = ' ' + FE.plain(text) + ' '; return !!t.trim() && sets.some((words) => words.every((v) => v.some((x) => x && t.indexOf(x) >= 0))); };
+    return (text) => { const t = ' ' + FE.plain(text) + ' '; return t.length > 2 && sets.some((words) => words.every((v) => v.some((x) => t.indexOf(x) >= 0))); };
   };
   FE.context = (state) => {
     const s = state.settings || {};
@@ -382,7 +405,7 @@
     const moneyIn = (text, twint) => {
       const f = FE.fold(text);
       if (own()) return internal();
-      if (ctx.isEmployer(text) || ctx.isEmployer(p.description) || W.salary.test(ud)) return income('Salary');
+      if (ctx.isEmployer(text) || ctx.isEmployer(p.description) || W.salary.test(f) || W.salary.test(ud)) return income('Salary');
       if (/YUH AG/.test(f)) return paid('Refunds & payouts', 'Yuh bonus', 'Bonus from Yuh');
       if (W.invest.test(f) || W.invest.test(ud)) return savings('Investments');
       if (W.pension.test(f) || W.pension.test(ud)) return savings('Pillar 3a');
@@ -612,8 +635,8 @@
     const loose = [];
     o.rows.forEach((p) => {
       if (!p || typeof p !== 'object') return;
-      const date = str(p.date, 10), amount = Number(p.amount), currency = str(p.currency, 3).toUpperCase();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date)) || !isFinite(amount) || !/^[A-Z]{3}$/.test(currency)) return;
+      const date = str(p.date, 10), amount = Number(p.amount), currency = str(p.currency, 8).trim().toUpperCase();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date)) || !isFinite(amount) || !CUR.test(currency)) return;
       const q = {
         account: str(p.account, 60) || 'Account', fmt: str(p.fmt, 20), date, description: str(p.description), match: str(p.match), name: str(p.name),
         amount: r2(amount), currency, chfGiven: p.chfGiven == null || !isFinite(Number(p.chfGiven)) ? null : Number(p.chfGiven),

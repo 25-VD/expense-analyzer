@@ -116,7 +116,9 @@
     const rows = listed();
     if (!rows) { el.textContent = '—'; return; }
     const shown = Math.min(rows.length, XP.ml.limit);
-    el.textContent = nf0(rows.length) + (rows.length === 1 ? ' merchant' : ' merchants') + (XP.ml.q.trim() ? ' match your search' : ' in this filter') +
+    const p = XP.params();
+    el.textContent = nf0(rows.length) + (rows.length === 1 ? ' merchant' : ' merchants') +
+      (XP.ml.q.trim() ? (rows.length === 1 ? ' matches' : ' match') + ' your search' : p.category || p.account ? ' in this filter' : '') +
       (rows.length > shown ? ', showing the first ' + shown : '') + '. Amounts in ' + XP.cur() + '; refunds are taken off.';
   });
 

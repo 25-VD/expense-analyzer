@@ -244,7 +244,8 @@
     const rows = t.data.filter((r) => r.kind === 'ignored').sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     document.querySelectorAll('#left-out').forEach((s) => { s.hidden = !rows.length; });
     if (!rows.length) { tb.append(XP.msgRow(7, 'Nothing was left out.')); return; }
-    rows.slice(0, 300).forEach((r) => {
+    const LIST = 300;
+    rows.slice(0, LIST).forEach((r) => {
       const tr = XP.el('tr');
       const what = XP.el('td', '', r.merchant || r.description);
       if (r.description && r.description !== r.merchant) what.append(XP.el('small', '', r.description));
@@ -253,5 +254,6 @@
         XP.el('td', 'num', XP.num2(r.amount)), XP.el('td', '', r.currency), XP.el('td', 'num', XP.num2(r.chf)), why);
       tb.append(tr);
     });
+    if (rows.length > LIST) tb.append(XP.msgRow(7, 'The newest ' + LIST + ' of ' + d3.format(',')(rows.length) + ' rows are listed.'));
   });
 })();

@@ -12,7 +12,7 @@
     s = String(s == null ? '' : s).trim();
     let m;
     const year = (y) => (y.length === 2 ? (Number(y) > 70 ? '19' : '20') + y : y);
-    const ok = (y, mo, d) => (Number(mo) >= 1 && Number(mo) <= 12 && Number(d) >= 1 && Number(d) <= 31 ? year(String(y)) + '-' + pad(mo) + '-' + pad(d) : '');
+    const ok = (y, mo, d) => FE.realDate(year(String(y)) + '-' + pad(Number(mo)) + '-' + pad(Number(d))); // '' for a day that doesn't exist
     if (kind === 'ymd') { m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s); return m ? ok(m[1], m[2], m[3]) : ''; }
     if (kind === 'dmy') { m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})(?!\d)/.exec(s); return m ? ok(m[3], m[2], m[1]) : ''; }
     if (kind === 'mdy') { m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})(?!\d)/.exec(s); return m ? ok(m[3], m[1], m[2]) : ''; }
@@ -42,8 +42,9 @@
   };
 
   // ---- amounts
+  const dashes = (s) => String(s == null ? '' : s).replace(/[\u2212\u2012\u2013]/g, '-'); // the minus sign and dashes some banks print
   FE.parseAmount = (s, dec) => {
-    s = String(s == null ? '' : s).trim();
+    s = dashes(s).trim();
     if (!s) return null;
     let neg = /^\(.*\)$/.test(s) || /-\s*$/.test(s) || /^-|^[^\d]*-/.test(s) || /\bDR\b|\bSOLL\b/i.test(s);
     let t = s.replace(/[^\d.,]/g, '');
@@ -85,21 +86,28 @@
     const col = (i) => sample.map((r) => (r[i] == null ? '' : r[i]));
     const names = header.map((c) => FE.plain(c));
     const cols = []; for (let i = 0; i < width; i++) cols.push(i);
-    const dateShare = (i) => { const c = col(i).filter((x) => String(x).trim()); return c.length ? (FE.guessDateKind(c) ? 1 : 0) : 0; };
-    const numShare = (i, dec) => { const c = col(i).filter((x) => String(x).trim()); return c.length ? c.filter((x) => /^[-+(]?[\d'’ .,]*\d\)?-?(\s?[A-Z]{3})?$/.test(String(x).trim()) && FE.parseAmount(x, dec) != null).length / c.length : 0; };
+    const filled = (i) => col(i).map((x) => dashes(x).trim()).filter(Boolean);
+    const dateCols = cols.filter((i) => { const c = filled(i); return c.length > 0 && !!FE.guessDateKind(c); });
+    const dateShare = (i) => dateCols.includes(i);
+    const numShare = (i, dec) => { const c = filled(i); return c.length ? c.filter((x) => /^[-+(]?[\d'’ .,]*\d\)?-?(\s?[A-Z]{3})?$/.test(x) && FE.parseAmount(x, dec) != null).length / c.length : 0; };
     const find = (re, okFn, skip) => cols.find((i) => names[i] && re.test(names[i]) && !(skip || []).includes(i) && (!okFn || okFn(i)));
     let date = find(H.date, dateShare);
-    if (date == null) date = cols.find((i) => dateShare(i));
-    const allCells = [].concat.apply([], cols.filter((i) => i !== date).map(col));
+    if (date == null) date = dateCols[0];
+    // a column of dates (a value date next to the booking date) is never an amount, whatever its name or its digits say
+    const allCells = [].concat.apply([], cols.filter((i) => !dateShare(i)).map(col));
     const dec = FE.guessDecimal(allCells.filter((x) => /\d[.,]\d{1,2}\)?-?$/.test(String(x).trim())));
-    const numeric = (i) => numShare(i, dec) > 0.6;
+    const numeric = (i) => !dateShare(i) && numShare(i, dec) > 0.6;
+    const decimals = (i) => { const c = filled(i); return c.length ? c.filter((x) => /[.,]\d{1,2}\)?-?(\s?[A-Z]{3})?$/.test(x)).length / c.length : 0; };
     const balance = find(H.balance, numeric);
     let debit = find(H.debit, numeric, [balance]);
     let credit = find(H.credit, numeric, [balance, debit]);
     let amount = debit != null && credit != null ? null : find(H.amount, numeric, [balance]);
     if (amount == null && (debit == null || credit == null)) {
+      // no column name helps: the first number column whose values have decimals (not a reference number), else the first one
       debit = credit = null;
-      amount = cols.find((i) => i !== date && i !== balance && numeric(i) && col(i).some((x) => String(x).trim()));
+      const nums = cols.filter((i) => i !== balance && numeric(i));
+      amount = nums.find((i) => decimals(i) > 0.5);
+      if (amount == null) amount = nums[0];
     }
     const currency = find(H.currency, (i) => col(i).filter((x) => /^[A-Za-z]{3}$/.test(String(x).trim())).length > sample.length * 0.5);
     const taken = [date, balance, debit, credit, amount, currency].filter((x) => x != null);
@@ -110,14 +118,42 @@
     const texts = cols.filter((i) => !taken.includes(i) && wordy(i) > 0.5).sort((a, b) => rank(b) - rank(a) || a - b);
     const amounts = amount != null ? col(amount).map((x) => FE.parseAmount(x, dec)).filter((v) => v != null) : [];
     const negs = amounts.filter((v) => v < 0).length;
+    // What is a positive amount? Three clues, strongest first.
+    // 1. What the rows are: a shop on a positive amount, or a salary on a negative one, says positive is money out.
+    let votesIn = 0, votesOut = 0;
+    if (amount != null && texts.length) sample.forEach((r) => {
+      const v = FE.parseAmount(r[amount], dec);
+      if (!v) return;
+      const words = FE.cleanBankText(r[texts[0]]) + (texts.length > 1 ? ' ' + FE.tidy(r[texts[1]]) : '');
+      const comesIn = FE.saysMoneyIn(words), shop = !comesIn && !!FE.matchRule(words);
+      if (!comesIn && !shop) return;
+      if ((shop && v > 0) || (comesIn && v < 0)) votesOut++; else votesIn++;
+    });
+    const byContent = votesOut >= 2 && votesOut > 2 * votesIn ? 'out' : votesIn >= 2 && votesIn > 2 * votesOut ? 'in' : '';
+    // 2. A running balance: on a bank account it goes up when money comes in.
+    let byBalance = '';
+    if (amount != null && balance != null && date != null) {
+      const kind = FE.guessDateKind(col(date));
+      const seq = sample.map((r) => ({ d: FE.parseDate(r[date], kind), a: FE.parseAmount(r[amount], dec), b: FE.parseAmount(r[balance], dec) })).filter((x) => x.d && x.a != null && x.b != null);
+      const near = (x, y) => Math.abs(x - y) < 0.006;
+      const first = seq.length ? seq[0].d : '', last = seq.length ? seq[seq.length - 1].d : '';
+      let inn = 0, out = 0;
+      for (let i = 1; i < seq.length; i++) {
+        const step = seq[i].b - seq[i - 1].b;
+        if (first <= last) { if (near(step, seq[i].a)) inn++; if (near(step, -seq[i].a)) out++; }             // oldest row first
+        if (first >= last) { if (near(-step, seq[i - 1].a)) inn++; if (near(step, seq[i - 1].a)) out++; }     // newest row first
+      }
+      if (inn > 2 * out) byBalance = 'in'; else if (out > 2 * inn) byBalance = 'out';
+    }
     const curGuess = (header.join(' ') + ' ' + (table.slice(0, hi).map((r) => r.join(' ')).join(' '))).match(/\b(CHF|EUR|USD|GBP)\b/);
     return {
       headerRow: best >= 2 ? hi : -1, header, width, date: date == null ? -1 : date, dateKind: date == null ? '' : FE.guessDateKind(col(date)),
       text: texts.length ? texts[0] : -1, text2: texts.length > 1 ? texts[1] : -1, amount: amount == null ? -1 : amount,
       debit: debit == null ? -1 : debit, credit: credit == null ? -1 : credit, currencyCol: currency == null ? -1 : currency,
-      currency: curGuess ? curGuess[1] : FE.BASE, dec,
-      // with one amount column: a minus usually marks money out; a file with no minus at all is usually a card statement
-      positiveIs: amount != null && amounts.length && negs === 0 ? 'out' : 'in',
+      currency: curGuess ? curGuess[1] : '', dec, // '' when the file doesn't say: the page then offers the currency it shows everything in
+      // 3. The signs alone: a minus usually marks money out, and a card statement lists purchases without one
+      // (no minus at all, or only on the few refunds and payments).
+      positiveIs: byContent || byBalance || (amount != null && amounts.length && (negs === 0 || (balance == null && negs * 2 < amounts.length)) ? 'out' : 'in'),
       account: '', rows: body.length,
     };
   };

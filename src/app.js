@@ -220,7 +220,7 @@
     inputs: ['tx'],
     fn: (transactions) => {
       const p = P();
-      const label = (r) => (r.kind === 'ignored' ? 'Left out (declined, reverted or without a rate)' : r.flow || 'Other');
+      const label = (r) => (r.kind === 'ignored' ? 'Left out (declined, reverted, bonus points or without a rate)' : r.flow || 'Other');
       const rank = { income: 0, excluded: 1, savings: 2, internal: 3, ignored: 4 };
       return d3.rollups(transactions.filter((r) => r.kind !== 'spend' && inYear(p)(r)), (v) => ({
         out: d3.sum(v, (r) => Math.max(0, r.chf)), inn: -d3.sum(v, (r) => Math.min(0, r.chf)), n: v.length, kind: v[0].kind,
@@ -331,7 +331,7 @@
     const lead = fullYear ? 'In ' + w.first_month.slice(0, 4)
       : w.first_month === w.last_month ? 'In ' + XP.fullMonth(w.first_month)
       : sameYear ? 'From ' + XP.monthName(w.first_month, true) + ' to ' + XP.fullMonth(w.last_month)
-      : 'Over the ' + XP.count(r.months) + ' months';
+      : XP.count(r.months) === '1' ? 'In about a month' : 'Over the ' + XP.count(r.months) + ' months';
     const out = [lead + ' you spent ', fig(XP.chf(r.total), 'is-total'), (r.accounts > 1 ? ' across your accounts and cards' : '') + ', about ', fig(XP.chf(r.per_month)), ' a month.'];
     if (r.top1) {
       out.push(' ' + r.top1 + ' is the largest block at ', fig(XP.pct(r.top1_share)));
@@ -652,8 +652,13 @@
     const rows = txList();
     if (!rows) { el.textContent = '—'; return; }
     const shown = Math.min(rows.length, XP.tx.limit);
-    const what = XP.tx.view === 'other' ? (rows.length === 1 ? ' row that isn’t spending' : ' rows that aren’t spending') : (rows.length === 1 ? ' payment' : ' payments');
-    el.textContent = nf0(rows.length) + what + (XP.tx.q.trim() ? ' match your search' : XP.tx.view === 'other' ? ' in this year and account' : ' in this filter') +
+    const p = XP.params();
+    const one = rows.length === 1;
+    const what = XP.tx.view === 'other' ? (one ? ' row that isn’t spending' : ' rows that aren’t spending') : (one ? ' payment' : ' payments');
+    // the other view follows the year and account only; with no filter set there is nothing to add
+    const scope = XP.tx.view === 'other' ? (p.year && p.account ? ' in this year and account' : p.year ? ' in this year' : p.account ? ' in this account' : '')
+      : (p.year || p.category || p.account || p.merchant ? ' in this filter' : '');
+    el.textContent = nf0(rows.length) + what + (XP.tx.q.trim() ? (one ? ' matches' : ' match') + ' your search' : scope) +
       (rows.length > shown ? ', showing the first ' + shown : '') + '. Money in is negative.';
   });
 
@@ -661,7 +666,7 @@
     const s = dash.data('notcounted');
     tb.replaceChildren();
     if (s.status !== 'ok') { tb.append(XP.msgRow(4, waitText(s, 'This table couldn’t be worked out.'))); return; }
-    if (!s.data.length) { tb.append(XP.msgRow(4, 'Every row in this year counts as spending.')); return; }
+    if (!s.data.length) { const y = XP.params().year; tb.append(XP.msgRow(4, 'Every row' + (y ? ' in ' + y : '') + ' counts as spending.')); return; }
     s.data.forEach((r) => {
       const tr = XP.el('tr');
       tr.append(XP.el('td', '', r.flow), XP.el('td', 'num', minus(nf0(r.money_out))), XP.el('td', 'num', minus(nf0(r.money_in))), XP.el('td', 'num', String(r.count)));

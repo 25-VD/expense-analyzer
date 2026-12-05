@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Expense Analyzer</title>
+<link rel="icon" href="data:,">
 <style>
 /* Expense Analyzer
    Plan: the page reads like a bank statement. A letterhead with a double rule, then sections as plain cards;
@@ -621,7 +622,7 @@ button.xp-bar:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px
       <li>Twint and transfers to other people count as spending. Money they pay you back, payouts and bonuses are taken off spending under “Paid back to you”. Move a payback to the category it belongs to and it reduces that category instead.</li>
       <li>Not counted as spending: transfers to and from your own name, savings goals and savings accounts, top-ups of wallets such as Revolut or Wise, currency exchanges, pension and investment payments, salary, interest and other larger payments in.</li>
       <li>A card bill paid from a bank account counts under Other, because the purchases behind it aren’t in the bank’s export. If you also add that card’s own export, change the bill to “A move between your own accounts” so nothing counts twice. American Express bills are recognised when an American Express export is loaded.</li>
-      <li>Adding the same file twice adds nothing. A row that two exports of the same layout share counts once. For Revolut, an account statement and a consolidated statement may overlap; the later one only adds the days the first doesn’t cover.</li>
+      <li>Adding the same file twice adds nothing. A row that two exports of the same layout share counts once. For Revolut, an account statement and a consolidated statement may overlap; the later one only adds the days and currencies the first doesn’t cover.</li>
       <li>Monthly averages: a first month that starts after the 7th, or a last month that ends before the 25th, counts as part of a month.</li>
       <li>Merchants: variants of one name are put together, for example a chain’s branches. “All merchants” lists the names under each merchant.</li>
     </ul>
@@ -638,7 +639,7 @@ button.xp-bar:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px
   <p class="xp-footer">
     <span data-standalone>Expense Analyzer runs in your browser. Your files are read on this device and are not sent anywhere; the page loads nothing from other servers.</span>
     <span data-hosted hidden>Expense Analyzer runs in your browser. Your files are read on this device and are not uploaded. The names of merchants and people you paid are sent to Claude only when you press “Suggest categories”.</span>
-    Version 1, December 2026.
+    Version 1.1, December 2026.
   </p>
 </div>
 
@@ -690,7 +691,7 @@ THIS SOFTWARE.
     ['TANKSTELLE|TANKSTATION|\\bSHELL\\b|\\bESSO\\b|\\bAVIA\\b|\\bARAL\\b|\\bAGIP\\b|\\bENI\\b|\\bTOTAL\\b|TOTALENERGIES|TAMOIL|AGROLA|\\bSOCAR\\b|' +
       'RUEDI RUSSEL|\\bOMV\\b|\\bJET\\b|\\bREPSOL\\b|\\bCEPSA\\b|\\bGALP\\b|\\bQ8\\b|\\bORLEN\\b|\\bBP\\b|TEXACO|CHEVRON|EXXON|CIRCLE K|' +
       'ITALIANA PETROLI|PETROL STATION|CARBURANT|STATION[- ]SERVICE|ESTACION DE SERVICIO|E DE SERVICIO|AREA DE SERVICIO|GAS STATION|' +
-      'DISTRIBUTORE|AUTO POSTO|POSTO DE COMBUST|\\bTS\\b|\\bBFT[- ]|\\bHEM\\b|MOLGROUP|\\bOIL\\b|MINERALOEL|MINERALOL|PETROL\\b|\\bGULF\\b', null, CAR, 'Fuel', ''],
+      'DISTRIBUTORE|AUTO POSTO|POSTO DE COMBUST|\\bTS\\b|\\bBFT[- ]|\\bHEM\\b|MOLGROUP|\\bOIL\\b|MINERALOEL|MINERALOL|PETROL\\b|\\bGULF\\b(?! AIR)', null, CAR, 'Fuel', ''],
     ['IONITY|SWISSCHARGE|EVPASS|E-?MOBILIT|EMOBILITY|TESLA SUPERCHARG|CHARGEPOINT|PLUGSURFING|FASTNED|LADESTATION|LADESAULE|' +
       'LADESAEULE|ILLWERKE|EV CHARGING|GOFAST|ELECTRA CHARG|\\bENBW\\b', null, CAR, 'Fuel', ''],
     // drugstores and electronics chains whose names contain MARKT, before the grocery words
@@ -698,15 +699,15 @@ THIS SOFTWARE.
     ['MEDIA ?MARKT|\\bSATURN\\b', null, SHOP, 'Electronics & home', ''],
 
     // ---- health
-    ['ASSURA|\\bKPT\\b|\\bCSS\\b|HELSANA|SWICA|SANITAS|CONCORDIA|VISANA|GROUPE MUTUEL|SYMPANY|ATUPRI|\\bOKK\\b|\\bOEKK\\b|\\bEGK\\b|' +
+    ['ASSURA|\\bKPT\\b|\\bCSS\\b|HELSANA|SWICA|SANITAS(?! TROESCH)|^CONCORDIA\\b(?! ?(BAR|HOTEL|RESTAURANT|CAFE|BISTRO))|VISANA|GROUPE MUTUEL|SYMPANY|ATUPRI|\\bOKK\\b|\\bOEKK\\b|\\bEGK\\b|' +
       'AQUILANA|KRANKENKASSE|KRANKENVERSICHERUNG|TECHNIKER KRANKEN|\\bAOK\\b|\\bBARMER\\b|\\bDAK[- ]GESUNDHEIT|HEALTH INSURANCE',
       null, HEALTH, 'Health insurance', 'f'],
-    ['BALOISE|\\bAXA\\b|MOBILIAR|ZURICH VERSICHERUNG|ZUERICH VERSICHERUNG|ZURICH INSURANCE|HELVETIA|ALLIANZ|GENERALI|VAUDOISE|' +
-      'SWISS LIFE|HUK-?COBURG|\\bERGO\\b VERSICHERUNG|VERSICHERUNG|ASSURANCES?\\b|INSURANCE|ASSICURAZION', null, HEALTH, 'Other insurance', 'f'],
+    ['BALOISE|\\bAXA\\b|MOBILIAR|ZURICH VERSICHERUNG|ZUERICH VERSICHERUNG|ZURICH INSURANCE|^HELVETIA\\b(?! ?(BAR|HOTEL|RESTAURANT|CAFE|BISTRO))|ALLIANZ|GENERALI|VAUDOISE|' +
+      'SWISS LIFE|HUK-?COBURG|\\bERGO\\b VERSICHERUNG|RECHTSSCHUTZ|VERSICHERUNG|ASSURANCES?\\b|INSURANCE|ASSICURAZION', null, HEALTH, 'Other insurance', 'f'],
     ['APOTHEKE|PHARMACIE|PHARMACY|FARMACIA|AMAVITA|SUN ?STORE|\\bBENU\\b|COOP VITALITY|TOPPHARM|DOCMORRIS|SHOP APOTHEKE|ZUR ROSE|' +
-      '\\bDR\\.? ?MAX\\b|\\bBOOTS\\b', null, HEALTH, 'Pharmacy', ''],
+      '\\bDR\\.? ?MAX\\b|^BOOTS\\b', null, HEALTH, 'Pharmacy', ''],
     ['FIELMANN|VISILAB|MISTER ?SPEX|APOLLO-?OPTIK|\\bOPTIK|OPTIKER|OPTICIAN|MCOPTIC|KOCHOPTIK|OTTICA', null, HEALTH, 'Optician', ''],
-    ['\\bDR\\.? ?MED|^DR\\.? [A-Z]|ARZTPRAXIS|\\bPRAXIS\\b|ZAHNARZT|\\bDENTAL|DENTIST|KIEFERORTHOP|PHYSIO|\\bSPITAL|\\bHOSPITAL\\b|\\bKLINIK|KRANKENHAUS|' +
+    ['\\bDR\\.? ?MED|^DR\\.? (?!MARTENS|OETKER)[A-Z]|ARZTPRAXIS|\\bPRAXIS\\b|ZAHNARZT|\\bDENTAL|DENTIST|KIEFERORTHOP|PHYSIO|\\bSPITAL|\\bHOSPITAL\\b|\\bKLINIK|KRANKENHAUS|' +
       '\\bCLINIC|MEDBASE|\\bMEDIX\\b|ORTHOPAD|ORTHOPAED|HAUSARZT|ARZTEKASSE|AERZTEKASSE|RADIOLOG|DERMATOLOG|PERMANENCE|OSTEOPATH|' +
       'PSYCHOTHERAP|CHIROPRA|\\bPVS\\b|HEALTH FINANCE', null, HEALTH, 'Doctors & dental', ''],
 
@@ -724,19 +725,19 @@ THIS SOFTWARE.
     // ---- groceries
     ['COOP PRONTO', 'Coop Pronto', GROC, 'Supermarkets', ''],
     ['COOP BAU|BAU ?\\+ ?HOBBY', 'Coop Bau+Hobby', SHOP, 'Home & DIY', ''],
-    ['\\bCOOP\\b', 'Coop', GROC, 'Supermarkets', ''],
+    ['\\bCOOP\\b(?! (BANK|MOBILE|REISEN))', 'Coop', GROC, 'Supermarkets', ''],
     ['MIGROLINO', 'migrolino', GROC, 'Kiosks', ''],
     ['DENNER', 'Denner', GROC, 'Supermarkets', ''],
-    ['\\bMIGROS\\b', 'Migros', GROC, 'Supermarkets', ''],
-    ['\\bLIDL\\b', 'Lidl', GROC, 'Supermarkets', ''],
-    ['\\bALDI\\b', 'Aldi', GROC, 'Supermarkets', ''],
+    ['\\bMIGROS\\b(?! ?(BANK|FITNESS|KLUBSCHULE|FERIEN))', 'Migros', GROC, 'Supermarkets', ''],
+    ['\\bLIDL\\b(?! (CONNECT|REISEN))', 'Lidl', GROC, 'Supermarkets', ''],
+    ['\\bALDI\\b(?! ?TALK)', 'Aldi', GROC, 'Supermarkets', ''],
     ['\\bREWE\\b', 'REWE', GROC, 'Supermarkets', ''],
     ['\\bEDEKA\\b|E-CENTER', 'Edeka', GROC, 'Supermarkets', ''],
-    ['\\bVOLG\\b|\\bSPAR\\b|\\bPENNY\\b|\\bNETTO\\b|KAUFLAND|ALNATURA|HIT MARKT|MERCADONA|CARREFOUR|ESSELUNGA|\\bCONAD\\b|LECLERC|AUCHAN|' +
-      'INTERMARCHE|MONOPRIX|\\bTESCO\\b|SAINSBURY|\\bASDA\\b|WAITROSE|ALBERT HEIJN|\\bBILLA\\b|\\bHOFER\\b|MPREIS|ALCAMPO|EROSKI|' +
+    ['\\bVOLG\\b|\\bSPAR\\b(?![- ]*(UND|\\+|&))|\\bPENNY\\b|^NETTO\\b|NETTO MARKEN|KAUFLAND|ALNATURA|HIT MARKT|MERCADONA|CARREFOUR|ESSELUNGA|\\bCONAD\\b|LECLERC|AUCHAN|' +
+      'INTERMARCHE|MONOPRIX|\\bTESCO\\b|SAINSBURY|\\bASDA\\b|WAITROSE|ALBERT HEIJN|\\bBILLA\\b|\\bHOFER (DANKT|KG|FILIALE|\\d)|MPREIS|ALCAMPO|EROSKI|' +
       'CONTINENTE|PINGO DOCE|MEGA IMAGE|BIEDRONKA|ZABKA|WHOLE FOODS|TRADER JOE|SUPERMARKT|SUPERMARKET|SUPERMERCADO|SUPERMERCATO|' +
       'SUPERMARCHE|LEBENSMITTEL|GROCER|MINIMARKET|MINI MARKET|ALIMENTARI|ALIMENTACION|DORFLADEN|HOFLADEN|BIOLADEN|REFORMHAUS|' +
-      'TOO GOOD TO GO|SCHECK-? ?IN|NAH UND GUT|NAHKAUF|SUPECO|CONVENIE|\\bMARKT\\b|\\bMARKET\\b|\\bMART\\b|ALFAMART|MINI-?MARKT|\\bMERCADO\\b|\\bMERCATO\\b', null, GROC, 'Supermarkets', ''],
+      'TOO GOOD TO GO|SCHECK-? ?IN|NAH UND GUT|NAHKAUF|SUPECO|CONVENIE|ALFAMART|MINI-?MARKT|MARKTKAUF', null, GROC, 'Supermarkets', ''],
     ['K-?KIOSK|\\bKIOSK\\b|^AVEC\\b|^RELAY\\b|PRESS ?& ?BOOKS|WHSMITH|LEKKERLAND|7-ELEVEN|\\bTABAK|TABACCHI|ESTANCO|SPATKAUF|SPAETKAUF',
       null, GROC, 'Kiosks', ''],
     ['LADERACH|LAEDERACH|SPRUNGLI|SPRUENGLI|METZGEREI|BOUCHERIE|KASEREI|KAESEREI|FROMAGERIE|VINOTHEK|WEINHANDLUNG|MOVENPICK WEIN|' +
@@ -752,7 +753,7 @@ THIS SOFTWARE.
     ['^SWISS$|SWISS INTL|SWISS INTERNATIONAL|SWISS AIR|LUFTHANSA|EUROWINGS|EASYJET|RYANAIR|WIZZ ?AIR|EDELWEISS AIR|\\bKLM\\b|AIR FRANCE|' +
       'BRITISH AIRWAYS|IBERIA|VUELING|TAP (AIR|PORTUGAL)|AUSTRIAN AIR|TURKISH AIR|EMIRATES|QATAR AIR|ETIHAD|NORWEGIAN AIR|FINNAIR|' +
       'DELTA AIR|UNITED AIR|AMERICAN AIR|\\bAIRLINES?\\b|\\bAIRWAYS\\b|GOTOGATE|ETRAVELI|EDREAMS|OPODO|KIWI\\.COM|SKYSCANNER|TRIP\\.COM|' +
-      'TRIPCOM|\\bCONDOR\\b|TUIFLY|HELVETIC AIR', null, TRAVEL, 'Flights', 'o'],
+      'TRIPCOM|\\bCONDOR\\b|TUIFLY|HELVETIC AIR|GULF AIR', null, TRAVEL, 'Flights', 'o'],
     ['DUTY ?FREE', null, SHOP, 'Other shops', ''],
     ['REISEBURO|REISEBUERO|TRAVEL AGENCY|LUGGAGE STORAGE|\\bE-?SIM\\b|AIRALO|HOLAFLY|REISEVERSICHERUNG|TRAVEL INSURANCE|\\bESTA\\b|\\bETIAS\\b',
       null, TRAVEL, 'Travel extras', ''],
@@ -775,7 +776,7 @@ THIS SOFTWARE.
       '\\bTFL\\b|TRANSPORT FOR LONDON|NATIONAL RAIL|EUROSTAR|TRAINLINE|\\bOMIO\\b|METROREX|METRORIO|\\bMETRO (DE|DO|DI)\\b|U-BAHN|S-BAHN|' +
       'TRAMWAY|\\bBUS\\b|FAIRTIQ|VERKEHRSBETRIEBE|VERKEHRSVERBUND|VERKEHRSGESELLSCHAFT|STADTBUS|BLABLACAR', null, TRANS, 'Public transport', ''],
     ['\\bUBER\\b|\\bBOLT\\b|BOLT\\.EU|\\bLYFT\\b|FREE ?NOW|\\bGRAB\\b|\\bTAXI|CABIFY|\\bGETT\\b|HEETCH|\\bCAREEM\\b', null, TRANS, 'Taxi & ride-hailing', ''],
-    ['\\bLIME\\b|\\bTIER\\b|\\bVOI\\b|PUBLIBIKE|NEXTBIKE|DONKEY REPUBLIC|\\bDOTT\\b|CALL A BIKE|BICING|VELIB|SANTANDER CYCLES|TEMBICI|' +
+    ['\\bLIME\\b|\\bTIER\\b|\\bVOI\\b|PUBLIBIKE|NEXTBIKE|DONKEY REPUBLIC|\\bDOTT\\b(?!\\.)|CALL A BIKE|BICING|VELIB|SANTANDER CYCLES|TEMBICI|' +
       'PICK-E-BIKE', null, TRANS, 'Scooters & bikes', ''],
 
     // ---- sports
@@ -783,7 +784,7 @@ THIS SOFTWARE.
       null, SPORT, 'Race entries', 'o'],
     ['DECATHLON|INTERSPORT|SPORTXX|OCHSNER SPORT|\\bTRANSA\\b|BACHLI|BAECHLI|BERGSPORT|SPORTSCHECK|SPORT ?2000|SPORTSDIRECT|JD SPORTS|' +
       'FOOT LOCKER|BIKE24|BIKE-?DISCOUNT|BIKE-?COMPONENTS|ROSE BIKES|VELOPLUS|\\bVELO\\b|FAHRRAD|BIKE ?SHOP|BIKEWORLD|TRADEINN|WIGGLE|' +
-      'CHAIN ?REACTION|\\bRAPHA\\b|GARMIN|BIKE|CYCLING|\\bCICLI|\\bCICLOS\\b|\\bVELO|\\bSPORTS?$|\\bSALOMON\\b|ON RUNNING|\\bNIKE\\b|ADIDAS|\\bPUMA\\b|\\bASICS\\b|LAUFSPORT|SKISHOP|SPORTGESCHAFT|' +
+      'CHAIN ?REACTION|\\bRAPHA\\b|GARMIN|\\bCICLI|\\bCICLOS\\b|\\bVELO|\\bSALOMON\\b|ON RUNNING|\\bNIKE\\b|ADIDAS|\\bPUMA\\b|\\bASICS\\b|LAUFSPORT|SKISHOP|SPORTGESCHAFT|' +
       'SPORTHAUS|SPORT ?SHOP|BUYCYCLE', null, SPORT, 'Sports gear', ''],
     ['BERGBAHN|SEILBAHN|GONDELBAHN|SESSELBAHN|SKILIFT|SKI ?PASS|REMONTEES|FUNIVI|\\bSKI\\b|SNOWBOARD|TITLIS|JUNGFRAUBAHN|PILATUS-?BAHN|' +
       'RIGI ?BAHN|MAGIC ?PASS|SNOWPASS|SKIVERLEIH|SKISCHULE|SKI SCHOOL|\\bMOUNTAINS\\b', null, SPORT, 'Ski & mountain', ''],
@@ -794,11 +795,11 @@ THIS SOFTWARE.
 
     // ---- leisure
     ['TICKETCORNER|TICKETMASTER|EVENTIM|EVENTFROG|EVENTBRITE|TICKETINO|SEE ?TICKETS|STARTICKET|TICKETSWAP|KONZERT|CONCERT|FESTIVAL|' +
-      'OPEN ?AIR|VERANSTALT|\\bEVENTS?\\b|TICKETIO|\\bMESSE\\b|THEATER|THEATRE|OPERNHAUS|SCHAUSPIELHAUS|TONHALLE|PHILHARMONI|KABARETT|\\bCOMEDY|\\bZIRKUS|\\bCIRCUS', null, FUN, 'Concerts & events', ''],
+      'OPEN ?AIR|VERANSTALT|TICKETIO|THEATER|THEATRE|OPERNHAUS|SCHAUSPIELHAUS|TONHALLE|PHILHARMONI|KABARETT|\\bCOMEDY|\\bZIRKUS|\\bCIRCUS', null, FUN, 'Concerts & events', ''],
     ['\\bKINO\\b|\\bKINOS\\b|CINEMA|\\bKITAG\\b|\\bPATHE\\b|CINEPLEX|CINESTAR|CINEMAXX|\\bIMAX\\b', null, FUN, 'Cinema', ''],
     ['MUSEUM|\\bMUSEE\\b|\\bMUSEO\\b|KUNSTHAUS|KUNSTHALLE|\\bZOO\\b|TIERPARK|AQUARIUM|BOTANISCH|SIGHTSEEING|STADTFUHRUNG|GUIDED TOUR|' +
       'GETYOURGUIDE|\\bVIATOR\\b|TIQETS|\\bKLOOK\\b|EUROPA-?PARK|DISNEYLAND|FREIZEITPARK|THEME PARK|LEGOLAND|SCHIFFFAHRT|SCHIFFAHRT|' +
-      '\\bFERRY\\b|\\bFAHRE\\b|TRAGHETT|BOAT TOUR|RAILAWAY', null, FUN, 'Sights & excursions', ''],
+      '\\bFERRY\\b|\\bFERRIES\\b|\\bFAHRE\\b|TRAGHETT|BOAT TOUR|RAILAWAY', null, FUN, 'Sights & excursions', ''],
     ['STEAM ?GAMES|STEAMPOWERED|PLAYSTATION|NINTENDO|\\bXBOX\\b|EPIC GAMES|BILLARD|BILLIARD|BOWLING|MINIGOLF|ESCAPE ?ROOM|LASER ?TAG|' +
       'KARTBAHN|KARTING|SPIELWAREN|\\bCASINO\\b|SWISSLOS|\\bLOTTO\\b', null, FUN, 'Games', ''],
     ['BUCHHANDLUNG|BOOKSHOP|BOOKSTORE|LIBRERIA|LIBRAIRIE|ORELL FUSSLI|ORELL FUESSLI|\\bTHALIA\\b|HUGENDUBEL|EX LIBRIS|\\bPAYOT\\b|WATERSTONES',
@@ -807,7 +808,7 @@ THIS SOFTWARE.
     // ---- phone, streaming, software
     ['SWISSCOM|\\bSUNRISE\\b|SALT MOBILE|SALT\\.CH|\\bYALLO\\b|\\bWINGO\\b|\\bUPC\\b|QUICKLINE|INIT7|M-?BUDGET MOBILE|COOP MOBILE|LEBARA|' +
       'LYCAMOBILE|\\bSWYPE\\b|\\bTELEKOM\\b|VODAFONE|\\bO2\\b|TELEFONICA|1&1|1UND1|CONGSTAR|FRAENK|KLARMOBIL|A1 ?TELEKOM|\\bSFR\\b|BOUYGUES|' +
-      'FREE MOBILE|WINDTRE|\\bILIAD\\b|MOVISTAR|GIFFGAFF|T-MOBILE|VERIZON|AT&T|MOBILFUNK|HANDYABO', null, SUBS, 'Mobile & internet', 'f'],
+      'FREE MOBILE|WINDTRE|\\bILIAD\\b|MOVISTAR|GIFFGAFF|T-MOBILE|VERIZON|AT&T|MOBILFUNK|HANDYABO|ALDI ?TALK|LIDL CONNECT', null, SUBS, 'Mobile & internet', 'f'],
     ['NETFLIX|SPOTIFY|DISNEY ?(PLUS|\\+)|YOUTUBE ?PREMIUM|PRIME VIDEO|AMAZON PRIME|AMZN PRIME|\\bDAZN\\b|ZATTOO|PARAMOUNT\\+|\\bHBO\\b|' +
       'CRUNCHYROLL|AUDIBLE|DEEZER|\\bTIDAL\\b|SOUNDCLOUD|\\bTWITCH\\b|APPLE MUSIC|APPLE TV', null, SUBS, 'Streaming', 'fo'],
     ['\\bNZZ\\b|ZURCHER ZEITUNG|ZUERCHER ZEITUNG|TAGES-?ANZEIGER|TAMEDIA|RINGIER|REPUBLIK MAGAZIN|\\bSPIEGEL\\b|ZEIT ONLINE|\\bDIE ZEIT\\b|' +
@@ -856,7 +857,7 @@ THIS SOFTWARE.
     // ---- fees and taxes
     ['STEUERAMT|STEUERVERWALTUNG|FINANZAMT|\\bSTEUERN\\b|\\bESTV\\b|BUNDESSTEUER|GEMEINDESTEUER|TAX OFFICE|\\bHMRC\\b|\\bIMPOTS\\b|' +
       'AGENZIA ENTRATE|AGENCIA TRIBUTARIA|WEHRPFLICHTERSATZ', null, FEES, 'Taxes', ''],
-    ['POST CH\\b|SCHWEIZERISCHE POST|SWISS POST|POSTSTELLE|POSTFILIALE|DEUTSCHE POST|\\bDHL\\b|\\bDPD\\b|\\bUPS\\b|\\bFEDEX\\b|\\bGLS\\b|' +
+    ['POST CH\\b|SCHWEIZERISCHE POST|SWISS POST|POSTSTELLE|POSTFILIALE|DEUTSCHE POST|\\bDHL\\b|\\bDPD\\b|\\bUPS\\b|\\bFEDEX\\b|\\bGLS\\b(?! ?(BANK|GEMEINSCHAFTSBANK))|' +
       'HERMES (VERSAND|PAKET|GERMANY)|LA POSTE|POSTE ITALIANE|\\bCORREOS\\b|ROYAL MAIL|\\bZOLL\\b|ZOLLAMT|\\bCUSTOMS\\b|\\bDOUANE\\b|' +
       'VERZOLLUNG|POSTONLINE|PAKETSHOP|PACKSTATION', null, FEES, 'Customs & postage', ''],
     ['EINWOHNER(KONTROLLE|AMT|DIENSTE)|KREISBURO|KREISBUERO|BURGERAMT|BUERGERAMT|PASSBURO|PASSBUERO|MIGRATIONSAMT|BETREIBUNGSAMT|' +
@@ -874,7 +875,7 @@ THIS SOFTWARE.
       'KLUBSCHULE|VOLKSHOCHSCHULE|FAHRSCHULE|WEITERBILDUNG|KURSGELD', null, OTHER, 'Courses', ''],
 
     // ---- words that say what a place is, checked last
-    ['\\bHOTEL\\b|\\bHOSTEL\\b|\\bHOSTAL\\b|GUEST ?HOUSE|\\bRESORT\\b|\\bLODGE\\b|\\bMOTEL\\b|\\bALBERGO\\b|POUSADA|MARRIOTT|\\bHILTON\\b|\\bHYATT\\b|' +
+    ['HOTEL|\\bHOSTEL\\b|\\bHOSTAL\\b|GUEST ?HOUSE|\\bRESORT\\b|\\bLODGE\\b|\\bMOTEL\\b|\\bALBERGO\\b|POUSADA|MARRIOTT|\\bHILTON\\b|\\bHYATT\\b|' +
       '\\bACCOR\\b|\\bIBIS\\b|NOVOTEL|MERCURE|RADISSON|SHERATON|HOLIDAY INN|BEST WESTERN|MOTEL ONE|CITIZENM|JUGENDHERBERGE|YOUTH HOSTEL|' +
       '\\bCAMPING|FERIENWOHNUNG|\\bB&B\\b|HOSTEL|BUNGALOW|APARTMENTS|APARTAMENTOS|APPARTEMENT|\\bSUITES\\b|\\bINN\\b', null, TRAVEL, 'Accommodation', ''],
     ['AIRPORT|FLUGHAFEN|AEROPORT|AEROPUERTO|AEROPORTO', null, TRAVEL, 'Travel extras', ''],
@@ -885,6 +886,11 @@ THIS SOFTWARE.
       '\\bMENSA\\b|BERGHAUS|BERGRESTAURANT|\\bHUTTE\\b|\\bHUETTE\\b|BUVETTE|BURGER|\\bDINER\\b|\\bKITCHEN\\b|\\bKUCHE\\b|\\bEATERY', null, EAT, 'Restaurants', ''],
     ['\\bSCHUHE|\\bSHOES\\b|\\bFASHION|\\bMODE\\b|BOUTIQUE|BEKLEIDUNG|\\bOUTLET\\b|SCHNEIDEREI', null, SHOP, 'Clothing & accessories', ''],
     ['\\bBAR\\b|\\bPUB\\b|BIERGARTEN|COCKTAIL|\\bLOUNGE\\b|WEINBAR|WINE ?BAR|IRISH|\\bTAVERN\\b|NIGHTCLUB|\\bDISCO|\\bKNEIPE|\\bBODEGA', null, EAT, 'Bars & nightlife', ''],
+    // weak words, only when nothing above says what the place is: "Hotel am Markt" is a hotel, "Bar Sport" a bar,
+    // "Hotel Messe" a hotel
+    ['\\bMARKT\\b|\\bMARKET\\b|\\bMART\\b|\\bMERCADO\\b|\\bMERCATO\\b', null, GROC, 'Supermarkets', ''],
+    ['BIKE|CYCLING|\\bSPORTS?$', null, SPORT, 'Sports gear', ''],
+    ['\\bEVENTS?\\b|\\bMESSE\\b', null, FUN, 'Concerts & events', ''],
   ];
 
   // Every category and its subcategories, in the order shown in pickers.
@@ -997,7 +1003,9 @@ THIS SOFTWARE.
   FE.decode = (buf) => {
     const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     let text;
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { text = new TextDecoder('windows-1252').decode(bytes); }
+    const b0 = bytes[0], b1 = bytes[1];
+    if ((b0 === 0xff && b1 === 0xfe) || (b0 === 0xfe && b1 === 0xff)) text = new TextDecoder(b0 === 0xff ? 'utf-16le' : 'utf-16be').decode(bytes); // Excel's "Unicode text"
+    else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { text = new TextDecoder('windows-1252').decode(bytes); } }
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   };
   FE.parseCsv = (text, delim) => {
@@ -1034,9 +1042,12 @@ THIS SOFTWARE.
   };
   const num = (s) => { const v = parseFloat(String(s == null ? '' : s).replace(/[\s']/g, '')); return isFinite(v) ? v : 0; };
   const pad = (v) => String(v).padStart(2, '0');
-  const dmy = (s) => { const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(String(s).trim()); return m ? `${m[3]}-${pad(m[2])}-${pad(m[1])}` : ''; };
+  // a day that exists, as 2026-03-31; '' for the 31st of February and the like
+  FE.realDate = (s) => { const t = /^\d{4}-\d{2}-\d{2}$/.test(s) ? Date.parse(s + 'T00:00:00Z') : NaN; return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s ? s : ''; };
+  const CUR = /^[A-Z]{3}$/; // a currency code
+  const dmy = (s) => { const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(String(s).trim()); return m ? FE.realDate(`${m[3]}-${pad(m[2])}-${pad(m[1])}`) : ''; };
   const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-  const mdyWords = (s) => { const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})$/.exec(String(s).trim()); const mo = m && MONTHS[m[1].toLowerCase()]; return mo ? `${m[3]}-${pad(mo)}-${pad(m[2])}` : ''; };
+  const mdyWords = (s) => { const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})$/.exec(String(s).trim()); const mo = m && MONTHS[m[1].toLowerCase()]; return mo ? FE.realDate(`${m[3]}-${pad(mo)}-${pad(m[2])}`) : ''; };
 
   // ---------- exchange rates to CHF ----------
   // EUR: monthly averages. 2024-2025 ECB reference rates, 2026 mid-market.
@@ -1096,13 +1107,16 @@ THIS SOFTWARE.
   const GROUPS = R.GROUPS.map(([p, name]) => [new RegExp(p, 'i'), name]);
   const ruleCache = new Map();
   FE.matchRule = (text) => {
-    const u = FE.fold(text);
+    // the German word "über" loses its dots in the rules' text form and would read as the ride service: written out first
+    const u = FE.fold(String(text == null ? '' : text).normalize('NFC').replace(/(^|[^\p{L}])ü(?=ber(?!\p{L}))/giu, '$1ue'));
     if (ruleCache.has(u)) return ruleCache.get(u);
     let hit = null;
     for (const r of compiled) if (r.re.test(u)) { hit = r; break; }
     ruleCache.set(u, hit);
     return hit;
   };
+  // does a text say that money came in (salary, interest)? Used when guessing what a positive amount means in an unknown layout
+  FE.saysMoneyIn = (text) => { const f = FE.fold(text); return W.salary.test(f) || W.interest.test(f); };
   // category|subcategory pairs that are fixed costs by nature (from the rules' flags)
   FE.fixedPairs = new Set(compiled.filter((r) => r.fixed).map((r) => r.c + '|' + r.s));
   FE.taxonomy = () => R.TAXONOMY.map(([c, subs]) => ({ category: c, subs: subs.slice() }));
@@ -1120,14 +1134,15 @@ THIS SOFTWARE.
       r = r.map(FE.tidy); while (r.length < 16) r.push('');
       const date = dmy(r[0]);
       if (!date) { issues.push('Line ' + (i + 1) + ': the date “' + r[0] + '” wasn’t understood, so the line was skipped.'); continue; }
-      const typ = r[1], name = r[2], debit = num(r[3]), credit = num(r[5]), cur = r[4] || r[6] || 'CHF';
+      const typ = r[1], name = r[2], debit = num(r[3]), credit = num(r[5]), cur = (r[4] || r[6] || 'CHF').toUpperCase();
+      if (!CUR.test(cur)) { issues.push('Line ' + (i + 1) + ': the currency “' + cur + '” wasn’t understood, so the line was skipped.'); continue; }
       const u = name.toUpperCase(), cp = r[9] || r[10];
       const b = { account: 'Yuh', fmt: 'yuh', date, currency: cur, description: name, match: name, name, cp };
       if (typ === 'PAYMENT_ORDER_REJECTED' || typ === 'REWARD_RECEIVED') {
         out.push(row(Object.assign(b, { amount: debit ? -debit : 0, t: 'ignored', note: typ.indexOf('REJECT') >= 0 ? 'Rejected order' : 'Card bonus (Swissqoins)' })));
       } else if (typ === 'GOAL_WITHDRAWAL') out.push(row(Object.assign(b, { amount: debit, t: 'goal', note: 'Savings goal paid out to the main account' })));
       else if (typ === 'GOAL_DEPOSIT') out.push(row(Object.assign(b, { amount: credit, t: 'goal', note: 'Paid into a Yuh savings goal' })));
-      else if (typ === 'CASH_TRANSACTION_OTHER') out.push(row(Object.assign(b, { amount: debit ? debit - credit : -credit, t: 'interest' })));
+      else if (typ === 'CASH_TRANSACTION_OTHER') out.push(row(Object.assign(b, { amount: -debit - credit, t: 'interest' }))); // debits are negative in the export
       else if (typ === 'CARD_TRANSACTION_OUT') out.push(row(Object.assign(b, { description: name + ' (' + r[8] + ')', amount: -debit, t: 'card' })));
       else if (typ === 'PAYMENT_TRANSACTION_OUT') out.push(row(Object.assign(b, { amount: -debit, t: u.indexOf('TWINT TO') === 0 ? 'twint-out' : 'pay-out', match: cp || name, name: cp || name })));
       else if (typ === 'PAYMENT_TRANSACTION_IN') out.push(row(Object.assign(b, { amount: -credit, t: u.indexOf('TWINT') === 0 ? 'twint-in' : 'pay-in', match: cp || name, name: cp || name })));
@@ -1149,24 +1164,28 @@ THIS SOFTWARE.
     for (let i = 1; i < table.length; i++) {
       const r = table[i];
       if (!r || r.length < 5 || !String(r[iD] || '').trim()) continue;
-      const date = String(r[iD]).slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { issues.push('Line ' + (i + 1) + ': the date “' + r[iD] + '” wasn’t understood, so the line was skipped.'); continue; }
-      const typ = r[iT], desc = r[iDesc], cur = r[iC], state = iS >= 0 ? r[iS] : '', product = iP >= 0 ? r[iP] : '';
+      const date = FE.realDate(String(r[iD]).trim().slice(0, 10));
+      if (!date) { issues.push('Line ' + (i + 1) + ': the date “' + r[iD] + '” wasn’t understood, so the line was skipped.'); continue; }
+      const cell = (j) => (j >= 0 && r[j] != null ? String(r[j]).trim() : '');
+      const typ = cell(iT), desc = cell(iDesc), cur = cell(iC).toUpperCase(), state = cell(iS).toUpperCase(), product = cell(iP);
+      if (!CUR.test(cur)) { issues.push('Line ' + (i + 1) + ': the currency “' + cur + '” wasn’t understood, so the line was skipped.'); continue; }
+      const kind = typ.toUpperCase().replace(/[\s_]+/g, ' '); // Revolut writes 'Card Payment' and 'CARD_CREDIT' in one file
       const amt = num(r[iA]), fee = iF >= 0 ? num(r[iF]) : 0, outflow = -amt;
       const b = { account: 'Revolut', fmt: 'revolut', date, currency: cur, description: desc, match: desc, name: desc, amount: outflow };
       let dead = false;
-      if (product === 'Savings') out.push(row(Object.assign(b, { t: 'savings' })));
+      if (product.toUpperCase() === 'SAVINGS') out.push(row(Object.assign(b, { t: 'savings' })));
       else if (state === 'REVERTED' || state === 'DECLINED' || state === 'FAILED') {
         dead = true;
         out.push(row(Object.assign(b, { t: 'ignored', note: state === 'REVERTED' ? 'Reverted by merchant' : state === 'DECLINED' ? 'Declined' : 'Failed' })));
-      } else if (typ === 'Card Payment' || typ === 'Rev Payment') out.push(row(Object.assign(b, { t: 'card', fee, note: state === 'PENDING' ? 'Pending' : '' })));
-      else if (typ === 'Card Refund' || typ === 'CARD_CREDIT' || typ === 'Refund') out.push(row(Object.assign(b, { t: 'refund' })));
-      else if (typ === 'Exchange') out.push(row(Object.assign(b, { t: 'exchange' })));
-      else if (typ === 'Topup') out.push(row(Object.assign(b, { t: 'topup' })));
-      else if (typ === 'Transfer') out.push(row(Object.assign(b, { t: outflow >= 0 ? 'transfer-out' : 'transfer-in' })));
+      } else if (kind === 'CARD PAYMENT' || kind === 'REV PAYMENT') out.push(row(Object.assign(b, { t: 'card', fee, note: state === 'PENDING' ? 'Pending' : '' })));
+      else if (kind === 'CARD REFUND' || kind === 'CARD CREDIT' || kind === 'REFUND' || /CHARGEBACK/.test(kind)) out.push(row(Object.assign(b, { t: 'refund' })));
+      else if (kind === 'EXCHANGE') out.push(row(Object.assign(b, { t: 'exchange' })));
+      else if (kind === 'TOPUP' || kind === 'TOP UP') out.push(row(Object.assign(b, { t: 'topup' })));
+      else if (kind === 'TRANSFER') out.push(row(Object.assign(b, { t: outflow >= 0 ? 'transfer-out' : 'transfer-in' })));
       else {
-        const t = /ATM|Cash/i.test(typ) ? 'atm' : /Fee|Charge/i.test(typ) ? 'fee' : /Reward|Cashback/i.test(typ) ? 'reward' : /Interest/i.test(typ) ? 'interest'
-          : /Trade|Invest|Stock|Crypto/i.test(typ) ? 'invest' : bySign(outflow);
+        // cashback before cash: a cashback is money back, not a withdrawal
+        const t = /REWARD|CASHBACK/.test(kind) ? 'reward' : /ATM|CASH/.test(kind) ? 'atm' : /FEE|CHARGE/.test(kind) ? 'fee' : /INTEREST/.test(kind) ? 'interest'
+          : /TRADE|INVEST|STOCK|CRYPTO/.test(kind) ? 'invest' : bySign(outflow);
         out.push(row(Object.assign(b, { t, note: 'Revolut type ' + typ })));
       }
       if (fee > 0 && !dead) out.push(row({ account: 'Revolut', fmt: 'revolut', date, currency: cur, description: 'Revolut fee: ' + desc, match: '', name: 'Revolut fees', amount: fee, t: 'fee' }));
@@ -1191,10 +1210,12 @@ THIS SOFTWARE.
       if (/Summaries$|Statements$/.test(c0)) { block = c0; cur = null; header = null; return; }
       if (block !== 'Current Accounts Transaction Statements') return;
       const m = /^Personal Account \((\w+)\)$/.exec(c0);
-      if (m) { cur = m[1]; header = null; bal = null; return; }
+      if (m) { cur = CUR.test(m[1].toUpperCase()) ? m[1].toUpperCase() : null; header = null; bal = null; return; }
       if (c0 === 'Date' && cur) { header = cells; return; }
+      // another kind of account in this block: its rows are not read under the personal account's currency
+      if (!header && /\([A-Za-z]{3}\)$/.test(c0)) { cur = null; issues.push('The section “' + c0 + '” wasn’t read: only the personal accounts are.'); return; }
       if (!header || !c0) return;
-      if (c0 === 'Total') { header = null; return; }
+      if (c0 === 'Total') { header = null; cur = null; return; }
       const date = mdyWords(c0);
       if (!date) { issues.push('Line ' + (li + 1) + ': the date “' + c0 + '” wasn’t understood, so the line was skipped.'); return; }
       const mi = header.indexOf('Money in/out'), fi = header.indexOf('Fees'), bi = header.lastIndexOf('Balance');
@@ -1282,13 +1303,17 @@ THIS SOFTWARE.
     const count = new Map();
     const acct = incoming.length ? incoming[0].account : '';
     const fmt = incoming.length ? incoming[0].fmt : '';
-    // the same account from another kind of export: each such file covers the days from its first to its last row
+    // the same account from another kind of export: each such file covers the days from its first to its last row,
+    // for the currencies it holds (an export of one currency account says nothing about the others)
     const other = existing.filter((p) => p.account === acct && p.fmt !== fmt);
     const spans = new Map();
     other.forEach((p) => {
       const k = p.file || '';
-      const sp = spans.get(k);
-      if (!sp) spans.set(k, { lo: p.date, hi: p.date }); else { if (p.date < sp.lo) sp.lo = p.date; if (p.date > sp.hi) sp.hi = p.date; }
+      let sp = spans.get(k);
+      if (!sp) spans.set(k, sp = { lo: p.date, hi: p.date, cur: new Set() });
+      if (p.date < sp.lo) sp.lo = p.date;
+      if (p.date > sp.hi) sp.hi = p.date;
+      sp.cur.add(p.currency);
     });
     const ranges = Array.from(spans.values());
     const used = new Set();
@@ -1296,7 +1321,7 @@ THIS SOFTWARE.
       const n = (count.get(p.fp) || 0) + 1; count.set(p.fp, n);
       if (n <= (have.get(p.fp) || 0)) { same++; return; }
       if (other.length) {
-        if (ranges.some((sp) => p.date >= sp.lo && p.date <= sp.hi)) { covered++; return; }
+        if (ranges.some((sp) => sp.cur.has(p.currency) && p.date >= sp.lo && p.date <= sp.hi)) { covered++; return; }
         const twin = other.find((o) => !used.has(o.id) && o.currency === p.currency && Math.abs(o.amount - p.amount) < 0.005 && dayDiff(o.date, p.date) <= 3 && FE.plain(o.description) === FE.plain(p.description));
         if (twin) { used.add(twin.id); covered++; return; }
       }
@@ -1306,12 +1331,16 @@ THIS SOFTWARE.
   };
 
   // ---------- what is each row? ----------
+  // Is one of these names in a text? Every word of the name has to be there as a whole word ("Anna" is not in "Hannah"),
+  // in any order. ä ö ü ß also count written as ae oe ue ss, and the other way round.
   const nameTest = (names) => {
     const sets = (names || []).map((n) => FE.plain(n).split(' ').filter((w) => w.length > 1).map((w) => {
-      const raw = String(n).toLowerCase().split(/\s+/).find((x) => FE.plain(x) === w) || w;
-      return [w, raw.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]/g, '')];
+      const raw = String(n).toLowerCase().split(/[^\p{L}\p{N}]+/u).find((x) => FE.plain(x) === w) || w;
+      const long = raw.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+      const short = w.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+      return Array.from(new Set([w, long, short])).filter(Boolean).map((x) => ' ' + x + ' ');
     })).filter((s) => s.length);
-    return (text) => { const t = ' ' + FE.plain(text) + ' '; return !!t.trim() && sets.some((words) => words.every((v) => v.some((x) => x && t.indexOf(x) >= 0))); };
+    return (text) => { const t = ' ' + FE.plain(text) + ' '; return t.length > 2 && sets.some((words) => words.every((v) => v.some((x) => t.indexOf(x) >= 0))); };
   };
   FE.context = (state) => {
     const s = state.settings || {};
@@ -1344,7 +1373,7 @@ THIS SOFTWARE.
     const moneyIn = (text, twint) => {
       const f = FE.fold(text);
       if (own()) return internal();
-      if (ctx.isEmployer(text) || ctx.isEmployer(p.description) || W.salary.test(ud)) return income('Salary');
+      if (ctx.isEmployer(text) || ctx.isEmployer(p.description) || W.salary.test(f) || W.salary.test(ud)) return income('Salary');
       if (/YUH AG/.test(f)) return paid('Refunds & payouts', 'Yuh bonus', 'Bonus from Yuh');
       if (W.invest.test(f) || W.invest.test(ud)) return savings('Investments');
       if (W.pension.test(f) || W.pension.test(ud)) return savings('Pillar 3a');
@@ -1574,8 +1603,8 @@ THIS SOFTWARE.
     const loose = [];
     o.rows.forEach((p) => {
       if (!p || typeof p !== 'object') return;
-      const date = str(p.date, 10), amount = Number(p.amount), currency = str(p.currency, 3).toUpperCase();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date)) || !isFinite(amount) || !/^[A-Z]{3}$/.test(currency)) return;
+      const date = str(p.date, 10), amount = Number(p.amount), currency = str(p.currency, 8).trim().toUpperCase();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date)) || !isFinite(amount) || !CUR.test(currency)) return;
       const q = {
         account: str(p.account, 60) || 'Account', fmt: str(p.fmt, 20), date, description: str(p.description), match: str(p.match), name: str(p.name),
         amount: r2(amount), currency, chfGiven: p.chfGiven == null || !isFinite(Number(p.chfGiven)) ? null : Number(p.chfGiven),
@@ -1658,7 +1687,7 @@ THIS SOFTWARE.
     s = String(s == null ? '' : s).trim();
     let m;
     const year = (y) => (y.length === 2 ? (Number(y) > 70 ? '19' : '20') + y : y);
-    const ok = (y, mo, d) => (Number(mo) >= 1 && Number(mo) <= 12 && Number(d) >= 1 && Number(d) <= 31 ? year(String(y)) + '-' + pad(mo) + '-' + pad(d) : '');
+    const ok = (y, mo, d) => FE.realDate(year(String(y)) + '-' + pad(Number(mo)) + '-' + pad(Number(d))); // '' for a day that doesn't exist
     if (kind === 'ymd') { m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s); return m ? ok(m[1], m[2], m[3]) : ''; }
     if (kind === 'dmy') { m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})(?!\d)/.exec(s); return m ? ok(m[3], m[2], m[1]) : ''; }
     if (kind === 'mdy') { m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})(?!\d)/.exec(s); return m ? ok(m[3], m[1], m[2]) : ''; }
@@ -1688,8 +1717,9 @@ THIS SOFTWARE.
   };
 
   // ---- amounts
+  const dashes = (s) => String(s == null ? '' : s).replace(/[\u2212\u2012\u2013]/g, '-'); // the minus sign and dashes some banks print
   FE.parseAmount = (s, dec) => {
-    s = String(s == null ? '' : s).trim();
+    s = dashes(s).trim();
     if (!s) return null;
     let neg = /^\(.*\)$/.test(s) || /-\s*$/.test(s) || /^-|^[^\d]*-/.test(s) || /\bDR\b|\bSOLL\b/i.test(s);
     let t = s.replace(/[^\d.,]/g, '');
@@ -1731,21 +1761,28 @@ THIS SOFTWARE.
     const col = (i) => sample.map((r) => (r[i] == null ? '' : r[i]));
     const names = header.map((c) => FE.plain(c));
     const cols = []; for (let i = 0; i < width; i++) cols.push(i);
-    const dateShare = (i) => { const c = col(i).filter((x) => String(x).trim()); return c.length ? (FE.guessDateKind(c) ? 1 : 0) : 0; };
-    const numShare = (i, dec) => { const c = col(i).filter((x) => String(x).trim()); return c.length ? c.filter((x) => /^[-+(]?[\d'’ .,]*\d\)?-?(\s?[A-Z]{3})?$/.test(String(x).trim()) && FE.parseAmount(x, dec) != null).length / c.length : 0; };
+    const filled = (i) => col(i).map((x) => dashes(x).trim()).filter(Boolean);
+    const dateCols = cols.filter((i) => { const c = filled(i); return c.length > 0 && !!FE.guessDateKind(c); });
+    const dateShare = (i) => dateCols.includes(i);
+    const numShare = (i, dec) => { const c = filled(i); return c.length ? c.filter((x) => /^[-+(]?[\d'’ .,]*\d\)?-?(\s?[A-Z]{3})?$/.test(x) && FE.parseAmount(x, dec) != null).length / c.length : 0; };
     const find = (re, okFn, skip) => cols.find((i) => names[i] && re.test(names[i]) && !(skip || []).includes(i) && (!okFn || okFn(i)));
     let date = find(H.date, dateShare);
-    if (date == null) date = cols.find((i) => dateShare(i));
-    const allCells = [].concat.apply([], cols.filter((i) => i !== date).map(col));
+    if (date == null) date = dateCols[0];
+    // a column of dates (a value date next to the booking date) is never an amount, whatever its name or its digits say
+    const allCells = [].concat.apply([], cols.filter((i) => !dateShare(i)).map(col));
     const dec = FE.guessDecimal(allCells.filter((x) => /\d[.,]\d{1,2}\)?-?$/.test(String(x).trim())));
-    const numeric = (i) => numShare(i, dec) > 0.6;
+    const numeric = (i) => !dateShare(i) && numShare(i, dec) > 0.6;
+    const decimals = (i) => { const c = filled(i); return c.length ? c.filter((x) => /[.,]\d{1,2}\)?-?(\s?[A-Z]{3})?$/.test(x)).length / c.length : 0; };
     const balance = find(H.balance, numeric);
     let debit = find(H.debit, numeric, [balance]);
     let credit = find(H.credit, numeric, [balance, debit]);
     let amount = debit != null && credit != null ? null : find(H.amount, numeric, [balance]);
     if (amount == null && (debit == null || credit == null)) {
+      // no column name helps: the first number column whose values have decimals (not a reference number), else the first one
       debit = credit = null;
-      amount = cols.find((i) => i !== date && i !== balance && numeric(i) && col(i).some((x) => String(x).trim()));
+      const nums = cols.filter((i) => i !== balance && numeric(i));
+      amount = nums.find((i) => decimals(i) > 0.5);
+      if (amount == null) amount = nums[0];
     }
     const currency = find(H.currency, (i) => col(i).filter((x) => /^[A-Za-z]{3}$/.test(String(x).trim())).length > sample.length * 0.5);
     const taken = [date, balance, debit, credit, amount, currency].filter((x) => x != null);
@@ -1756,14 +1793,42 @@ THIS SOFTWARE.
     const texts = cols.filter((i) => !taken.includes(i) && wordy(i) > 0.5).sort((a, b) => rank(b) - rank(a) || a - b);
     const amounts = amount != null ? col(amount).map((x) => FE.parseAmount(x, dec)).filter((v) => v != null) : [];
     const negs = amounts.filter((v) => v < 0).length;
+    // What is a positive amount? Three clues, strongest first.
+    // 1. What the rows are: a shop on a positive amount, or a salary on a negative one, says positive is money out.
+    let votesIn = 0, votesOut = 0;
+    if (amount != null && texts.length) sample.forEach((r) => {
+      const v = FE.parseAmount(r[amount], dec);
+      if (!v) return;
+      const words = FE.cleanBankText(r[texts[0]]) + (texts.length > 1 ? ' ' + FE.tidy(r[texts[1]]) : '');
+      const comesIn = FE.saysMoneyIn(words), shop = !comesIn && !!FE.matchRule(words);
+      if (!comesIn && !shop) return;
+      if ((shop && v > 0) || (comesIn && v < 0)) votesOut++; else votesIn++;
+    });
+    const byContent = votesOut >= 2 && votesOut > 2 * votesIn ? 'out' : votesIn >= 2 && votesIn > 2 * votesOut ? 'in' : '';
+    // 2. A running balance: on a bank account it goes up when money comes in.
+    let byBalance = '';
+    if (amount != null && balance != null && date != null) {
+      const kind = FE.guessDateKind(col(date));
+      const seq = sample.map((r) => ({ d: FE.parseDate(r[date], kind), a: FE.parseAmount(r[amount], dec), b: FE.parseAmount(r[balance], dec) })).filter((x) => x.d && x.a != null && x.b != null);
+      const near = (x, y) => Math.abs(x - y) < 0.006;
+      const first = seq.length ? seq[0].d : '', last = seq.length ? seq[seq.length - 1].d : '';
+      let inn = 0, out = 0;
+      for (let i = 1; i < seq.length; i++) {
+        const step = seq[i].b - seq[i - 1].b;
+        if (first <= last) { if (near(step, seq[i].a)) inn++; if (near(step, -seq[i].a)) out++; }             // oldest row first
+        if (first >= last) { if (near(-step, seq[i - 1].a)) inn++; if (near(step, seq[i - 1].a)) out++; }     // newest row first
+      }
+      if (inn > 2 * out) byBalance = 'in'; else if (out > 2 * inn) byBalance = 'out';
+    }
     const curGuess = (header.join(' ') + ' ' + (table.slice(0, hi).map((r) => r.join(' ')).join(' '))).match(/\b(CHF|EUR|USD|GBP)\b/);
     return {
       headerRow: best >= 2 ? hi : -1, header, width, date: date == null ? -1 : date, dateKind: date == null ? '' : FE.guessDateKind(col(date)),
       text: texts.length ? texts[0] : -1, text2: texts.length > 1 ? texts[1] : -1, amount: amount == null ? -1 : amount,
       debit: debit == null ? -1 : debit, credit: credit == null ? -1 : credit, currencyCol: currency == null ? -1 : currency,
-      currency: curGuess ? curGuess[1] : FE.BASE, dec,
-      // with one amount column: a minus usually marks money out; a file with no minus at all is usually a card statement
-      positiveIs: amount != null && amounts.length && negs === 0 ? 'out' : 'in',
+      currency: curGuess ? curGuess[1] : '', dec, // '' when the file doesn't say: the page then offers the currency it shows everything in
+      // 3. The signs alone: a minus usually marks money out, and a card statement lists purchases without one
+      // (no minus at all, or only on the few refunds and payments).
+      positiveIs: byContent || byBalance || (amount != null && amounts.length && (negs === 0 || (balance == null && negs * 2 < amounts.length)) ? 'out' : 'in'),
       account: '', rows: body.length,
     };
   };
@@ -2284,7 +2349,7 @@ THIS SOFTWARE.
     inputs: ['tx'],
     fn: (transactions) => {
       const p = P();
-      const label = (r) => (r.kind === 'ignored' ? 'Left out (declined, reverted or without a rate)' : r.flow || 'Other');
+      const label = (r) => (r.kind === 'ignored' ? 'Left out (declined, reverted, bonus points or without a rate)' : r.flow || 'Other');
       const rank = { income: 0, excluded: 1, savings: 2, internal: 3, ignored: 4 };
       return d3.rollups(transactions.filter((r) => r.kind !== 'spend' && inYear(p)(r)), (v) => ({
         out: d3.sum(v, (r) => Math.max(0, r.chf)), inn: -d3.sum(v, (r) => Math.min(0, r.chf)), n: v.length, kind: v[0].kind,
@@ -2395,7 +2460,7 @@ THIS SOFTWARE.
     const lead = fullYear ? 'In ' + w.first_month.slice(0, 4)
       : w.first_month === w.last_month ? 'In ' + XP.fullMonth(w.first_month)
       : sameYear ? 'From ' + XP.monthName(w.first_month, true) + ' to ' + XP.fullMonth(w.last_month)
-      : 'Over the ' + XP.count(r.months) + ' months';
+      : XP.count(r.months) === '1' ? 'In about a month' : 'Over the ' + XP.count(r.months) + ' months';
     const out = [lead + ' you spent ', fig(XP.chf(r.total), 'is-total'), (r.accounts > 1 ? ' across your accounts and cards' : '') + ', about ', fig(XP.chf(r.per_month)), ' a month.'];
     if (r.top1) {
       out.push(' ' + r.top1 + ' is the largest block at ', fig(XP.pct(r.top1_share)));
@@ -2716,8 +2781,13 @@ THIS SOFTWARE.
     const rows = txList();
     if (!rows) { el.textContent = '—'; return; }
     const shown = Math.min(rows.length, XP.tx.limit);
-    const what = XP.tx.view === 'other' ? (rows.length === 1 ? ' row that isn’t spending' : ' rows that aren’t spending') : (rows.length === 1 ? ' payment' : ' payments');
-    el.textContent = nf0(rows.length) + what + (XP.tx.q.trim() ? ' match your search' : XP.tx.view === 'other' ? ' in this year and account' : ' in this filter') +
+    const p = XP.params();
+    const one = rows.length === 1;
+    const what = XP.tx.view === 'other' ? (one ? ' row that isn’t spending' : ' rows that aren’t spending') : (one ? ' payment' : ' payments');
+    // the other view follows the year and account only; with no filter set there is nothing to add
+    const scope = XP.tx.view === 'other' ? (p.year && p.account ? ' in this year and account' : p.year ? ' in this year' : p.account ? ' in this account' : '')
+      : (p.year || p.category || p.account || p.merchant ? ' in this filter' : '');
+    el.textContent = nf0(rows.length) + what + (XP.tx.q.trim() ? (one ? ' matches' : ' match') + ' your search' : scope) +
       (rows.length > shown ? ', showing the first ' + shown : '') + '. Money in is negative.';
   });
 
@@ -2725,7 +2795,7 @@ THIS SOFTWARE.
     const s = dash.data('notcounted');
     tb.replaceChildren();
     if (s.status !== 'ok') { tb.append(XP.msgRow(4, waitText(s, 'This table couldn’t be worked out.'))); return; }
-    if (!s.data.length) { tb.append(XP.msgRow(4, 'Every row in this year counts as spending.')); return; }
+    if (!s.data.length) { const y = XP.params().year; tb.append(XP.msgRow(4, 'Every row' + (y ? ' in ' + y : '') + ' counts as spending.')); return; }
     s.data.forEach((r) => {
       const tr = XP.el('tr');
       tr.append(XP.el('td', '', r.flow), XP.el('td', 'num', minus(nf0(r.money_out))), XP.el('td', 'num', minus(nf0(r.money_in))), XP.el('td', 'num', String(r.count)));
@@ -3431,7 +3501,8 @@ THIS SOFTWARE.
     const rows = t.data.filter((r) => r.kind === 'ignored').sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     document.querySelectorAll('#left-out').forEach((s) => { s.hidden = !rows.length; });
     if (!rows.length) { tb.append(XP.msgRow(7, 'Nothing was left out.')); return; }
-    rows.slice(0, 300).forEach((r) => {
+    const LIST = 300;
+    rows.slice(0, LIST).forEach((r) => {
       const tr = XP.el('tr');
       const what = XP.el('td', '', r.merchant || r.description);
       if (r.description && r.description !== r.merchant) what.append(XP.el('small', '', r.description));
@@ -3440,6 +3511,7 @@ THIS SOFTWARE.
         XP.el('td', 'num', XP.num2(r.amount)), XP.el('td', '', r.currency), XP.el('td', 'num', XP.num2(r.chf)), why);
       tb.append(tr);
     });
+    if (rows.length > LIST) tb.append(XP.msgRow(7, 'The newest ' + LIST + ' of ' + d3.format(',')(rows.length) + ' rows are listed.'));
   });
 })();
 
@@ -3563,7 +3635,9 @@ THIS SOFTWARE.
     const rows = listed();
     if (!rows) { el.textContent = '—'; return; }
     const shown = Math.min(rows.length, XP.ml.limit);
-    el.textContent = nf0(rows.length) + (rows.length === 1 ? ' merchant' : ' merchants') + (XP.ml.q.trim() ? ' match your search' : ' in this filter') +
+    const p = XP.params();
+    el.textContent = nf0(rows.length) + (rows.length === 1 ? ' merchant' : ' merchants') +
+      (XP.ml.q.trim() ? (rows.length === 1 ? ' matches' : ' match') + ' your search' : p.category || p.account ? ' in this filter' : '') +
       (rows.length > shown ? ', showing the first ' + shown : '') + '. Amounts in ' + XP.cur() + '; refunds are taken off.';
   });
 
@@ -3667,10 +3741,12 @@ THIS SOFTWARE.
     const sig = guess.headerRow >= 0 ? FE.headerSig(guess.header) : '';
     const saved = sig ? App.state().mappings[sig] : null;
     if (saved && usable(saved, width)) {
-      const parsed = FE.parseGeneric(table, saved);
+      // the same columns as before, read from where the header sits in this file (banks put a varying number of lines above it)
+      const map = Object.assign({}, saved, { headerRow: guess.headerRow });
+      const parsed = FE.parseGeneric(table, map);
       if (parsed.rows.length) {
         parsed.label = 'CSV, with the column choices you made before';
-        report(name, App.importParsed(name, parsed), { name, table, sig, map: Object.assign({}, guess, saved) });
+        report(name, App.importParsed(name, parsed), { name, table, sig, map: Object.assign({}, guess, map) });
         return;
       }
     }
@@ -3700,7 +3776,7 @@ THIS SOFTWARE.
     const buf = await file.arrayBuffer();
     const magic = String.fromCharCode.apply(null, Array.from(new Uint8Array(buf.slice(0, 4))));
     if (magic.indexOf('%PDF') === 0) { push({ name, state: 'bad', pill: 'Not read', text: 'This is a PDF. The app reads CSV exports; most banks offer one next to the PDF statement.' }); return; }
-    if (magic.indexOf('PK') === 0) { push({ name, state: 'bad', pill: 'Not read', text: 'This looks like an Excel or zip file. Save the sheet as CSV and add that.' }); return; }
+    if (magic.indexOf('PK') === 0 || magic === '\xd0\xcf\x11\xe0') { push({ name, state: 'bad', pill: 'Not read', text: 'This looks like an Excel or zip file. Save the sheet as CSV and add that.' }); return; }
     const text = FE.decode(buf);
     if (!text.trim()) { push({ name, state: 'bad', pill: 'Not read', text: 'The file is empty.' }); return; }
     const format = FE.detect(text);
@@ -4240,10 +4316,13 @@ THIS SOFTWARE.
   });
 
   // ---------- small things that follow the data ----------
+  let demoShown = false;
   dash.onData(() => {
     const ok = App.status() === 'ok';
-    $$('#demo-banner').forEach((b) => { b.hidden = !(ok && App.isDemo()); });
-    if (ok && App.isDemo()) openFiles();
+    const demo = ok && App.isDemo();
+    $$('#demo-banner').forEach((b) => { b.hidden = !demo; });
+    if (demo && !demoShown) openFiles(); // once, when the example data comes up: after that the card stays as you left it
+    demoShown = demo;
     $$('[data-hosted]').forEach((e) => { e.hidden = !App.cap.hosted; });
     $$('[data-standalone]').forEach((e) => { e.hidden = App.cap.hosted; });
     syncSettings();

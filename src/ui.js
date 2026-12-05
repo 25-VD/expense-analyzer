@@ -64,10 +64,12 @@
     const sig = guess.headerRow >= 0 ? FE.headerSig(guess.header) : '';
     const saved = sig ? App.state().mappings[sig] : null;
     if (saved && usable(saved, width)) {
-      const parsed = FE.parseGeneric(table, saved);
+      // the same columns as before, read from where the header sits in this file (banks put a varying number of lines above it)
+      const map = Object.assign({}, saved, { headerRow: guess.headerRow });
+      const parsed = FE.parseGeneric(table, map);
       if (parsed.rows.length) {
         parsed.label = 'CSV, with the column choices you made before';
-        report(name, App.importParsed(name, parsed), { name, table, sig, map: Object.assign({}, guess, saved) });
+        report(name, App.importParsed(name, parsed), { name, table, sig, map: Object.assign({}, guess, map) });
         return;
       }
     }
@@ -97,7 +99,7 @@
     const buf = await file.arrayBuffer();
     const magic = String.fromCharCode.apply(null, Array.from(new Uint8Array(buf.slice(0, 4))));
     if (magic.indexOf('%PDF') === 0) { push({ name, state: 'bad', pill: 'Not read', text: 'This is a PDF. The app reads CSV exports; most banks offer one next to the PDF statement.' }); return; }
-    if (magic.indexOf('PK') === 0) { push({ name, state: 'bad', pill: 'Not read', text: 'This looks like an Excel or zip file. Save the sheet as CSV and add that.' }); return; }
+    if (magic.indexOf('PK') === 0 || magic === '\xd0\xcf\x11\xe0') { push({ name, state: 'bad', pill: 'Not read', text: 'This looks like an Excel or zip file. Save the sheet as CSV and add that.' }); return; }
     const text = FE.decode(buf);
     if (!text.trim()) { push({ name, state: 'bad', pill: 'Not read', text: 'The file is empty.' }); return; }
     const format = FE.detect(text);
@@ -637,10 +639,13 @@
   });
 
   // ---------- small things that follow the data ----------
+  let demoShown = false;
   dash.onData(() => {
     const ok = App.status() === 'ok';
-    $$('#demo-banner').forEach((b) => { b.hidden = !(ok && App.isDemo()); });
-    if (ok && App.isDemo()) openFiles();
+    const demo = ok && App.isDemo();
+    $$('#demo-banner').forEach((b) => { b.hidden = !demo; });
+    if (demo && !demoShown) openFiles(); // once, when the example data comes up: after that the card stays as you left it
+    demoShown = demo;
     $$('[data-hosted]').forEach((e) => { e.hidden = !App.cap.hosted; });
     $$('[data-standalone]').forEach((e) => { e.hidden = App.cap.hosted; });
     syncSettings();

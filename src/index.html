@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Expense Analyzer</title>
+<link rel="icon" href="data:,">
 <!--CSS-->
 </head>
 <body>
@@ -325,7 +326,7 @@
       <li>Twint and transfers to other people count as spending. Money they pay you back, payouts and bonuses are taken off spending under “Paid back to you”. Move a payback to the category it belongs to and it reduces that category instead.</li>
       <li>Not counted as spending: transfers to and from your own name, savings goals and savings accounts, top-ups of wallets such as Revolut or Wise, currency exchanges, pension and investment payments, salary, interest and other larger payments in.</li>
       <li>A card bill paid from a bank account counts under Other, because the purchases behind it aren’t in the bank’s export. If you also add that card’s own export, change the bill to “A move between your own accounts” so nothing counts twice. American Express bills are recognised when an American Express export is loaded.</li>
-      <li>Adding the same file twice adds nothing. A row that two exports of the same layout share counts once. For Revolut, an account statement and a consolidated statement may overlap; the later one only adds the days the first doesn’t cover.</li>
+      <li>Adding the same file twice adds nothing. A row that two exports of the same layout share counts once. For Revolut, an account statement and a consolidated statement may overlap; the later one only adds the days and currencies the first doesn’t cover.</li>
       <li>Monthly averages: a first month that starts after the 7th, or a last month that ends before the 25th, counts as part of a month.</li>
       <li>Merchants: variants of one name are put together, for example a chain’s branches. “All merchants” lists the names under each merchant.</li>
     </ul>
@@ -342,7 +343,7 @@
   <p class="xp-footer">
     <span data-standalone>Expense Analyzer runs in your browser. Your files are read on this device and are not sent anywhere; the page loads nothing from other servers.</span>
     <span data-hosted hidden>Expense Analyzer runs in your browser. Your files are read on this device and are not uploaded. The names of merchants and people you paid are sent to Claude only when you press “Suggest categories”.</span>
-    Version 1, December 2026.
+    Version 1.1, December 2026.
   </p>
 </div>
 
